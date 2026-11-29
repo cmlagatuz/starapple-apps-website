@@ -798,3 +798,31 @@ body:has(.inquiry-dialog[open]){overflow:hidden}
     background:#111216;
   }
 }
+
+/* Ajing: original uncompressed square PNG, fully visible on desktop and mobile. */
+.founders-section .founder-profile-ajing .founder-profile-image img {
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  object-position:center;
+  filter:none;
+}
+.founders-section .founder-profile-ajing:hover .founder-profile-image img {
+  transform:none;
+  filter:none;
+}
+@media(min-width:901px) {
+  .founders-section .founder-profile-ajing .founder-profile-image {
+    width:100%;
+    aspect-ratio:1 / 1;
+    max-height:510px;
+    background:#111216;
+  }
+}
+@media(max-width:900px) {
+  .founders-section .founder-profile-ajing .founder-profile-image {
+    height:auto;
+    aspect-ratio:1 / 1;
+    background:#111216;
+  }
+}

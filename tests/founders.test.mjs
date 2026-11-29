@@ -50,7 +50,22 @@ test('Three original founder PNGs are used with matching profile links',async()=
    const img=await readFile('public/media/cofounder-'+key+'.svg','utf8');
    assert.match(img,/<svg/);
  }
- assert.match(html,/final-fantasy-lightning-summoning.jpg/);
+ const ajingStart=html.indexOf('<article class="founder-profile founder-profile-ajing reveal">');
+ assert.ok(ajingStart>=0,'Ajing founder card');
+ const ajing=html.slice(ajingStart,html.indexOf('</article>',ajingStart)+10);
+ assert.ok(ajing,'Ajing founder card');
+ assert.match(ajing,/src="\/media\/ajing\.png"/);
+ assert.match(ajing,/width="1254" height="1254"/);
+ assert.match(ajing,/href="https:\/\/github\.com\/ajtimbal"/);
+ assert.match(ajing,/target="_blank" rel="noopener noreferrer"/);
+ assert.match(ajing,/class="founder-profile-links"/);
+ const ajingBytes=await readFile('public/media/ajing.png');
+ assert.equal(ajingBytes.toString('hex',0,8),'89504e470d0a1a0a');
+ assert.ok(ajingBytes.length>100000);
+ assert.doesNotMatch(html,/final-fantasy-lightning-summoning\.jpg/);
+ assert.match(css,/Ajing: original uncompressed square PNG/);
+ assert.match(css,/\.founders-section \.founder-profile-ajing \.founder-profile-image img/);
+ assert.match(css,/\.founders-section \.founder-profile-ajing:hover \.founder-profile-image img/);
  assert.equal(html.includes('i.pinimg.com/originals/f3/a5/c7/f3a5c73abac39b446a579225004a85c2.jpg'),false);
  assert.match(css,/\.founder-profile-image img\s*\{/);
  assert.match(css,/object-fit:cover/);
