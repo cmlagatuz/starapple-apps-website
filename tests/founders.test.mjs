@@ -45,11 +45,21 @@ test('Three original founder PNGs are used with matching profile links',async()=
    assert.equal(bytes.toString('hex',0,8),'89504e470d0a1a0a');
    assert.ok(bytes.byteLength>1500);
  }
- for(const key of ['sam','josh']){
-   assert.ok(html.includes('/media/cofounder-'+key+'.svg'),key);
-   const img=await readFile('public/media/cofounder-'+key+'.svg','utf8');
-   assert.match(img,/<svg/);
+ for(const [key,filename,width,height] of [['sam','Sam.png',1312,1199],['josh','Josh.png',1254,1254]]){
+   const start=html.indexOf('<article class="founder-profile founder-profile-'+key+' reveal">');
+   assert.ok(start>=0,key+' card exists');
+   const card=html.slice(start,html.indexOf('</article>',start)+10);
+   assert.ok(card.includes('src="/media/'+filename+'"'),key+' uses supplied PNG');
+   assert.ok(card.includes('width="'+width+'" height="'+height+'"'),key+' dimensions match');
+   const bytes=await readFile('public/media/'+filename);
+   assert.equal(bytes.toString('hex',0,8),'89504e470d0a1a0a',filename+' PNG signature');
+   assert.equal(bytes.readUInt32BE(16),width,filename+' width');
+   assert.equal(bytes.readUInt32BE(20),height,filename+' height');
+   assert.ok(bytes.length>100000,filename+' original pixels retained');
  }
+ assert.match(css,/Full-fidelity Sam\/Josh PNG portraits/);
+ assert.match(css,/\.founder-profile-sam \.founder-profile-image img/);
+ assert.match(css,/\.founder-profile-josh \.founder-profile-image img/);
  const ajingStart=html.indexOf('<article class="founder-profile founder-profile-ajing reveal">');
  assert.ok(ajingStart>=0,'Ajing founder card');
  const ajing=html.slice(ajingStart,html.indexOf('</article>',ajingStart)+10);
