@@ -826,3 +826,45 @@ body:has(.inquiry-dialog[open]){overflow:hidden}
     background:#111216;
   }
 }
+
+/* Full-fidelity Sam/Josh PNG portraits: no cropping, filters, or hover zoom. */
+.founders-section .founder-profile-sam .founder-profile-image img,
+.founders-section .founder-profile-josh .founder-profile-image img {
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  object-position:center;
+  filter:none;
+}
+.founders-section .founder-profile-sam:hover .founder-profile-image img,
+.founders-section .founder-profile-josh:hover .founder-profile-image img {
+  transform:none;
+  filter:none;
+}
+@media(min-width:901px) {
+  .founders-section .founder-profile-sam .founder-profile-image {
+    width:100%;
+    aspect-ratio:1312 / 1199;
+    max-height:510px;
+    background:#111216;
+  }
+  .founders-section .founder-profile-josh .founder-profile-image {
+    width:100%;
+    aspect-ratio:1 / 1;
+    max-height:510px;
+    background:#111216;
+  }
+}
+@media(max-width:900px) {
+  .founders-section .founder-profile-sam .founder-profile-image {
+    height:auto;
+    aspect-ratio:1312 / 1199;
+    background:#111216;
+  }
+  .founders-section .founder-profile-josh .founder-profile-image {
+    height:auto;
+    aspect-ratio:1 / 1;
+    background:#111216;
+  }
+}
