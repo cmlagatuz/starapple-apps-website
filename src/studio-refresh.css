@@ -590,6 +590,7 @@ body:has(.inquiry-dialog[open]){overflow:hidden}
 .portfolio-art-dawney{background:#f8f7f8}
 .portfolio-art-dawney img{width:auto;height:87%;max-width:90%;mix-blend-mode:multiply}
 .portfolio-art-safwat{background:radial-gradient(ellipse at 65% 40%,#604572,#2c233d 75%)}
+.portfolio-art-safwat img{width:88%;height:88%}
 .portfolio-art-office{background:radial-gradient(ellipse at 50% 65%,#2b4d46,#14282a 80%)}
 .portfolio-art-claire{background:radial-gradient(ellipse at center,#493160,#241b36 75%)}
 .portfolio-art-project-d{background:radial-gradient(ellipse at 50% 70%,#6b405e,#342338 80%)}
@@ -618,6 +619,7 @@ body:has(.inquiry-dialog[open]){overflow:hidden}
 .portfolio-dialog .portfolio-preview-art>svg{max-height:400px}
 .portfolio-dialog .portfolio-preview-art>img{max-height:340px}
 .portfolio-dialog .portfolio-art-dawney img{width:70%;height:auto;max-height:290px}
+.portfolio-dialog .portfolio-art-safwat img{width:86%;height:auto}
 .portfolio-dialog .portfolio-art-note{bottom:22px;right:22px;font-size:.8125rem}
 .portfolio-dialog .portfolio-status{top:22px;left:22px;font-size:.875rem}
 .portfolio-dialog-close{position:absolute;z-index:3;top:14px;right:14px;width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid #c4a3dc52;border-radius:50%;background:#16111ee8;color:#efddfc;cursor:pointer}
