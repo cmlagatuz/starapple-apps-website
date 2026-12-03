@@ -32,7 +32,8 @@ test('both original contact forms remain functional in native, scrollable dialog
     assert.ok(html.includes('data-open-dialog="'+name+'-dialog"'));
   }
   assert.match(main,/dialog\.showModal\(\)/);
-  assert.match(forms,/submit\(fd\)/);
+  assert.match(forms,/submitMeeting\(fd\)/);
+  assert.match(forms,/submitProposal\(fd\)/);
 });
 
 test('footer Connect includes the official company LinkedIn page', async()=>{

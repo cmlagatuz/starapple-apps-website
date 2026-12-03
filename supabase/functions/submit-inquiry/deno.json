@@ -1,0 +1,6 @@
+{
+  "compilerOptions": {
+    "checkJs": false,
+    "lib": ["deno.ns", "dom", "dom.iterable", "esnext"]
+  }
+}
