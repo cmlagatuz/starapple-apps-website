@@ -10,3 +10,8 @@ functions/.env.*
 .DS_Store
 service-account*.json
 *serviceAccountKey*.json
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+supabase/functions/.env.*
+!supabase/functions/.env.example

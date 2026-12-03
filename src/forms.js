@@ -1,5 +1,6 @@
 import { initCalendar } from './calendar.js';
 import { burstConfetti } from './motion.js';
+import { createInquiryClient } from './inquiry-client.js';
 const $ = id => document.getElementById(id);
 const fileMax = 5 * 1024 * 1024;
 function showMessage(el, message, type = '') {
@@ -11,45 +12,30 @@ function validateInputs(parent) {
   }
   return true;
 }
-async function submit(formData) {
-  const url = window.STARAPPLE_CONFIG?.apiEndpoint || '/api/inquiries';
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
-  try {
-    const response = await fetch(url, { method: 'POST', body: formData, signal: controller.signal });
-    const isJson = response.headers.get('content-type')?.includes('application/json');
-    const payload = isJson ? await response.json().catch(() => ({})) : {};
-    if (response.status === 404 || response.status === 502 || response.status === 503 || !isJson)
-      throw new Error('Our contact service is temporarily unavailable. Please try again later.');
-    if (!response.ok) throw new Error(typeof payload.error === 'string' ? payload.error : 'Your request could not be submitted. Please try again later.');
-    if (typeof payload.reference !== 'string' || !/^SAP-[A-Z0-9]{10}$/.test(payload.reference))
-      throw new Error('We could not confirm your request. Please contact us before submitting again.');
-    return payload.reference;
-  } catch (err) {
-    if (err.name === 'AbortError') throw new Error('The request timed out. Please try again.');
-    if (err instanceof TypeError) throw new Error('Network unavailable. Check your connection or Firebase API deployment.');
-    throw err;
-  } finally { clearTimeout(timer); }
-}
 async function withSubmitting(button, fn) {
+  if (button.disabled) return;
   button.disabled = true;
   const label = button.innerHTML;
   button.textContent = 'Sending securely…';
   try { await fn(); } finally { button.disabled = false; button.innerHTML = label; }
 }
 export function initForms() {
+  const submitMeeting = createInquiryClient(), submitProposal = createInquiryClient();
   const calendar = initCalendar();
   const meetingForm = $('meeting-form'), meetingMessage = $('meeting-message');
+  const meetingSubmit = meetingForm.querySelector('[type="submit"]');
   meetingForm.addEventListener('submit', async event => {
-    event.preventDefault(); showMessage(meetingMessage, '');
+    event.preventDefault();
+    if (meetingSubmit.disabled) return;
+    showMessage(meetingMessage, '');
     if (!validateInputs(meetingForm)) return;
     const {date,time,timezone} = calendar.getSelection();
     if (!date || !time) { showMessage(meetingMessage, 'Please choose both a preferred date and a time.', 'error'); return; }
     const fd = new FormData(meetingForm);
     fd.set('kind','meeting'); fd.set('meetingDate',date); fd.set('meetingTime',time); fd.set('timezone',timezone);
-    await withSubmitting(meetingForm.querySelector('[type="submit"]'), async () => {
+    await withSubmitting(meetingSubmit, async () => {
       try {
-        const ref = await submit(fd);
+        const ref = await submitMeeting(fd);
         showMessage(meetingMessage, `Received! Your request reference is ${ref}. A meeting is not confirmed until we reply.`, 'success');
         meetingForm.reset(); calendar.reset(); burstConfetti();
       } catch (err) { showMessage(meetingMessage, err.message, 'error'); }
@@ -90,13 +76,15 @@ export function initForms() {
     else showMessage(message,'');
   });
   rfqForm.addEventListener('submit', async event => {
-    event.preventDefault(); showMessage(message,'');
+    event.preventDefault();
+    if (send.disabled) return;
+    showMessage(message,'');
     for (let i=0;i<steps.length;i++) if (!validateInputs(steps[i])) { setStep(i); validateInputs(steps[i]); return; }
     if (file.files?.[0]?.size>fileMax) {showMessage(message,'Maximum file size is 5 MB.','error');return;}
     const fd=new FormData(rfqForm);fd.set('kind','rfq');
     await withSubmitting(send, async () => {
       try {
-        const ref=await submit(fd);
+        const ref=await submitProposal(fd);
         rfqForm.reset(); $('upload-filename').textContent='No file selected'; setStep(0);
         showMessage(message, `Success — your quotation request is saved. Reference: ${ref}. We'll reach out using your email address.`, 'success');
         burstConfetti();

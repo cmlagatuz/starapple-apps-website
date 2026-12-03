@@ -1,8 +1,16 @@
 # StarApple Apps LLC — website & lead portal
 
-A responsive single-page company site with an animated caimito/star-apple mark, accessible scroll transitions, custom service visuals, GitHub REST metrics, a meeting-preference calendar, and a three-step RFQ form with optional private file attachment. The frontend is **vanilla JavaScript, semantic HTML, and CSS** (no build-time frameworks or third-party JavaScript dependencies). A separate **Firebase Functions v2** backend stores submissions in Firestore and private attachments in Cloud Storage.
+A responsive single-page company site with a meeting-preference calendar and a three-step proposal form with optional private file attachment. The frontend uses **vanilla JavaScript, semantic HTML, and CSS**, served through Firebase Hosting. The Supabase booking backend is implemented in `supabase/`: PostgreSQL stores private requests, an Edge Function validates submissions, and a private Storage bucket holds proposal files.
 
-> **Deployment state:** Source is ready; no Firebase or GitHub project is connected by this archive. The forms do **not** send emails or create calendar events automatically. A successful form submission means Firebase stored the inquiry. An administrator must monitor Firestore and reply to the visitor. Production protection, notifications, and company-specific legal text are additional launch tasks.
+> **Deployment:** The website is hosted at https://starappleapps.web.app/ through GitHub → Firebase CI/CD. The new Supabase backend must be provisioned and verified before its URL and publishable key replace the legacy endpoint in `public/site-config.js`. Meeting requests remain preferences awaiting staff confirmation; neither backend sends email or creates external calendar events automatically.
+
+## Supabase booking backend
+
+See [the booking setup and operator guide](docs/BOOKING_BACKEND.md) for the request contract, private storage, retry protection, test commands, deployment order, and dashboard operation. Public visitors cannot list/read requests or access uploaded files. A successful response is sent only after durable persistence.
+
+`npm run check` includes the HTTP/backend and frontend retry tests. The separate **Verify Supabase booking backend** workflow checks the Deno entrypoint and executes the schema, permission, lifecycle, and quota tests against disposable PostgreSQL 17.
+
+The original Firebase handler and route are retained during cutover. The historical Firebase setup notes below apply to that legacy handler, not to the new Supabase backend.
 
 ## Project structure
 

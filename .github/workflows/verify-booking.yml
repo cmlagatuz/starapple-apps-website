@@ -1,0 +1,65 @@
+name: Verify Supabase booking backend
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/**'
+      - 'tests/inquiry-*.test.mjs'
+      - 'tests/fixtures/supabase-booking-bootstrap.sql'
+      - 'scripts/test-booking-db.mjs'
+      - 'scripts/test-booking-concurrency.mjs'
+      - '.github/workflows/verify-booking.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/**'
+      - 'tests/inquiry-*.test.mjs'
+      - 'tests/fixtures/supabase-booking-bootstrap.sql'
+      - 'scripts/test-booking-db.mjs'
+      - 'scripts/test-booking-concurrency.mjs'
+      - '.github/workflows/verify-booking.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  booking-security:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: 'v2.9.6'
+      - name: Check Edge Function runtime
+        run: deno check --config supabase/functions/submit-inquiry/deno.json supabase/functions/submit-inquiry/index.ts
+      - name: Test HTTP validation and frontend retry behavior
+        run: node --test tests/inquiry-*.test.mjs
+      - name: Test real PostgreSQL permissions and request lifecycle
+        env:
+          PGPASSWORD: postgres
+          PGHOST: 127.0.0.1
+          STARAPPLE_DISPOSABLE_DATABASE: '1'
+        run: node scripts/test-booking-db.mjs
+      - name: Prove simultaneous requests cannot bypass leases or quotas
+        env:
+          PGPASSWORD: postgres
+          PGHOST: 127.0.0.1
+          STARAPPLE_DISPOSABLE_DATABASE: '1'
+        run: node scripts/test-booking-concurrency.mjs
