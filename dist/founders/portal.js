@@ -12,24 +12,31 @@ function button(label,fn,parent=el('actions')){
   const b=document.createElement('button');b.type='button';b.textContent=label;
   b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){el('message').textContent=e.message;}finally{b.disabled=false;}};parent.append(b);
 }
-const titles={login:'Founder sign-in',change:'Change your temporary password',reset:'Request a password reset',code:'Reset password',verify:'Verify your email',dashboard:'Appointments and quotes'};
+const titles={login:'Log in to StarApple',change:'Change your temporary password',reset:'Request a password reset',code:'Reset password',verify:'Verify your email',dashboard:'Appointments and quotes'};
 function show(next){
   document.getElementById('founder-profile')?.remove();
+  document.body.dataset.mode=next;
+  el('social').hidden=next!=='login';el('forgot').hidden=next!=='login';
+  el('providers').replaceChildren();el('password').type='password';el('reveal').setAttribute('aria-pressed','false');el('reveal').setAttribute('aria-label','Show password');
   mode=next;form.reset();form.hidden=next==='dashboard';el('title').textContent=titles[next];el('message').textContent='';el('items').replaceChildren();el('actions').replaceChildren();
   for(const [label,id,modes] of [['current','password',['login','change']],['new','next',['change','code']],['codeLabel','code',['code','verify']]]){
     el(label).hidden=!modes.includes(next);el(id).disabled=el(label).hidden;el(id).required=!el(label).hidden;
   }
-  el('submit').textContent=next==='login'?'Sign in':titles[next];
+  el('submit').textContent=next==='login'?'Log in':titles[next];
   if(next==='login'){
-    for(const provider of (window.STARAPPLE_CONFIG.githubFounderLogin ? ['google','github'] : ['google'])){
-      button('Continue with '+(provider==='google'?'Google':'GitHub'),async()=>{
-        const {url}=await call(auth+'/sign-in/social',{provider,callbackURL:location.origin+'/founders/?return=1',disableRedirect:true});
+    for(const provider of ['google','github']){
+      button(provider==='google'?'Google':'GitHub',async()=>{
+        const {url}=await call(auth+'/sign-in/social',{provider,callbackURL:location.origin+'/founders/?return=1',disableRedirect:true}).catch(error=>{
+          if(provider==='github' && [400,404].includes(error.status)) throw new Error('GitHub sign-in is unavailable. Use Google or your founder email.');
+          throw error;
+        });
         const dest=new URL(url);
         if(dest.protocol!=='https:' || !['accounts.google.com','github.com',new URL(auth).hostname].includes(dest.hostname)) throw new Error('Unexpected sign-in destination.');
         location.assign(dest.href);
-      });
+      },el('providers'));
+      const icon=document.createElement('img');icon.src='/founders/'+provider+'.svg';icon.width=16;icon.height=16;icon.alt='';el('providers').lastElementChild.prepend(icon);
     }
-    button('Forgot password?',()=>show('reset'));button('First sign-in · change password',()=>show('change'));
+    button('First sign-in · change password',()=>show('change'));
     button('Verify email',async()=>{if(!el('email').reportValidity())return;const email=el('email').value;await call(auth+'/email-otp/send-verification-otp',{email,type:'email-verification'});show('verify');el('email').value=email;});
   } else if(next==='dashboard')button('Sign out',async()=>{try{await call(auth+'/sign-out',{});}finally{show('login');}});
   else button('Back to sign-in',()=>show('login'));
@@ -69,6 +76,13 @@ async function dashboard(){
   if(page)button('Previous',async()=>{page-=50;await dashboard();});
   if(page+50<result.total)button('Next',async()=>{page+=50;await dashboard();});
 }
+el('forgot').onclick=()=>show('reset');
+el('reveal').onclick=()=>{
+  const visible=el('password').type==='password';
+  el('password').type=visible?'text':'password';
+  el('reveal').setAttribute('aria-pressed',String(visible));
+  el('reveal').setAttribute('aria-label',visible?'Hide password':'Show password');
+};
 form.onsubmit=async event=>{
   event.preventDefault();el('submit').disabled=true;const email=el('email').value.trim(),password=el('password').value,otp=el('code').value;
   try{
