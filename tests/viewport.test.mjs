@@ -43,23 +43,36 @@ test('footer Connect includes the official company LinkedIn page', async()=>{
   assert.ok(footer.indexOf('<strong>Connect</strong>') < footer.indexOf('>LinkedIn ↗</a>'));
 });
 
-test('featured clients carousel replaces both sample portfolio cards',async()=>{
- const html=await readFile('index.html','utf8');
- const js=await readFile('src/client-carousel.js','utf8');
- const c=html.indexOf('<section id="clients"'),p=html.indexOf('<section class="statement',c);
- const section=html.slice(c,p);
- assert.match(section,/data-client-carousel/);
- assert.equal((section.match(/data-client-slide/g)||[]).length,2);
- assert.match(section,/Armamento Dental Studio/);
- assert.match(section,/Dawney Animal Clinic/);
- assert.ok(section.includes('https://www.armamentodentalstudio.com/#about'));
- assert.match(section,/media\/armamento-dental-wordmark\.svg/);
- assert.match(section,/media\/dawney-animal-clinic\.webp/);
- for(const control of ['data-client-prev','data-client-next','data-client-dot="0"','data-client-dot="1"']){
-  assert.ok(section.includes(control),control);
- }
- assert.doesNotMatch(section,/client-placeholder-one|client-placeholder-two|SAMPLE PORTFOLIO/);
- assert.match(js,/pointerdown/);
- assert.match(js,/ArrowRight/);
- assert.match(js,/prefers-reduced-motion/);
+test('portfolio exposes six project previews and clearly identifies work in development',async()=>{
+  const html=await readFile('index.html','utf8');
+  const c=html.indexOf('<section id="clients"'),p=html.indexOf('<section class="statement',c);
+  const section=html.slice(c,p);
+  const cards=section.match(/<article\b[^>]*data-portfolio-card[^>]*>[\s\S]*?<\/article>/g)||[];
+  assert.equal(cards.length,6);
+  assert.equal(cards.filter(card=>card.includes('data-project-state="development"')).length,3);
+
+  for(const name of ['Armamento Dental Studio','Dawney Animal Clinic','Safwat Recruitment Workspace','AI Virtual Office','C.L.A.I.R.E.','Project D']) {
+    const card=cards.find(item=>item.includes(name));
+    assert.ok(card,name+' has a visible card');
+    assert.match(card,/<h4\b/);
+    const button=card.match(/<button\b[^>]*data-portfolio-preview[^>]*>/)?.[0];
+    assert.ok(button,name+' has a preview button');
+    assert.match(button,/aria-haspopup="dialog"/);
+    assert.match(button,/aria-controls="portfolio-dialog"/);
+    assert.ok(button.includes('aria-label="Preview '+name+'"'),name+' has an accessible preview name');
+    assert.match(card,/<template\b[^>]*data-portfolio-details/);
+    if(card.includes('data-project-state="development"')) assert.match(card,/In development/);
+  }
+
+  assert.ok(section.includes('https://www.armamentodentalstudio.com/#about'));
+  assert.ok(section.includes('https://safwat-recruitment-toolkit.web.app/'));
+  assert.match(section,/media\/armamento-dental-wordmark\.svg/);
+  assert.match(section,/media\/dawney-animal-clinic\.webp/);
+  const dialog=section.match(/<dialog\b[^>]*id="portfolio-dialog"[^>]*>/)?.[0];
+  assert.ok(dialog,'project previews use a native dialog');
+  assert.match(dialog,/aria-labelledby="portfolio-preview-title"/);
+  const close=section.match(/<button\b[^>]*data-portfolio-close[^>]*>/)?.[0];
+  assert.ok(close,'project previews have a close button');
+  assert.match(close,/aria-label="Close project preview"/);
+  assert.doesNotMatch(section,/data-client-carousel|data-client-slide|\binert\b|client-placeholder-one|client-placeholder-two|SAMPLE PORTFOLIO/);
 });
