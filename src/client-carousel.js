@@ -1,5 +1,5 @@
 /**
- * Responsive, accessible two-client showcase.
+ * Responsive, accessible portfolio showcase.
  * Native section navigation is untouched; slides use only the horizontal track.
  */
 export function initClientCarousel() {
@@ -46,7 +46,7 @@ export function initClientCarousel() {
     progress.style.width=`${100*(current+1)/slides.length}%`;
     if (userInitiated) {
       const heading=slides[current].querySelector('h3')?.textContent || 'client';
-      carousel.setAttribute('aria-label',`Featured clients — showing ${heading}`);
+      carousel.setAttribute('aria-label',`StarApple portfolio — showing ${heading}`);
     }
     schedule();
   }
