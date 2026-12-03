@@ -11,11 +11,30 @@ function validateInputs(parent) {
   }
   return true;
 }
+const attempts = new Map();
 async function submit(formData) {
   const url = window.STARAPPLE_CONFIG?.apiEndpoint || '/api/inquiries';
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 30000);
   try {
+    const kind = formData.get('kind');
+    if (kind === 'meeting') {
+      formData.set('meetingMethod', 'email');
+      formData.set('scope', 'Discovery consultation');
+    }
+    const fingerprint = JSON.stringify(Array.from(formData, ([key, value]) =>
+      [key, typeof value === 'string' ? value : [value.name, value.size, value.lastModified]]));
+    let attempt = attempts.get(kind);
+    if (attempt?.fingerprint !== fingerprint) {
+      attempt = { fingerprint, id: crypto.randomUUID() };
+      attempts.set(kind, attempt);
+    }
+    const challengeUrl = new URL('challenge', new URL(url, location.href));
+    const ticket = await fetch(challengeUrl, { signal: controller.signal, cache: 'no-store' });
+    if (!ticket.ok) throw new Error('Could not open a booking session. Please try again.');
+    formData.set('challenge', (await ticket.json()).challenge);
+    formData.set('requestId', attempt.id);
+    await new Promise(resolve => setTimeout(resolve, 1600));
     const response = await fetch(url, { method: 'POST', body: formData, signal: controller.signal });
     const isJson = response.headers.get('content-type')?.includes('application/json');
     const payload = isJson ? await response.json().catch(() => ({})) : {};
@@ -24,6 +43,7 @@ async function submit(formData) {
     if (!response.ok) throw new Error(typeof payload.error === 'string' ? payload.error : 'Your request could not be submitted. Please try again later.');
     if (typeof payload.reference !== 'string' || !/^SAP-[A-Z0-9]{10}$/.test(payload.reference))
       throw new Error('We could not confirm your request. Please contact us before submitting again.');
+    attempts.delete(kind);
     return payload.reference;
   } catch (err) {
     if (err.name === 'AbortError') throw new Error('The request timed out. Please try again.');
