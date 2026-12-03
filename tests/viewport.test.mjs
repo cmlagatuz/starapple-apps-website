@@ -43,19 +43,21 @@ test('footer Connect includes the official company LinkedIn page', async()=>{
   assert.ok(footer.indexOf('<strong>Connect</strong>') < footer.indexOf('>LinkedIn ↗</a>'));
 });
 
-test('featured clients carousel replaces both sample portfolio cards',async()=>{
+test('portfolio carousel preserves clients and showcases ongoing projects',async()=>{
  const html=await readFile('index.html','utf8');
  const js=await readFile('src/client-carousel.js','utf8');
  const c=html.indexOf('<section id="clients"'),p=html.indexOf('<section class="statement',c);
  const section=html.slice(c,p);
  assert.match(section,/data-client-carousel/);
- assert.equal((section.match(/data-client-slide/g)||[]).length,2);
+ assert.equal((section.match(/data-client-slide/g)||[]).length,6);
  assert.match(section,/Armamento Dental Studio/);
  assert.match(section,/Dawney Animal Clinic/);
+ for(const name of ["Safwat Recruitment Workspace","AI Virtual Office","C.L.A.I.R.E.","Project D"]) assert.ok(section.includes(name),name);
+ assert.equal((section.match(/Ongoing project · StarApple Labs/g)||[]).length,3);
  assert.ok(section.includes('https://www.armamentodentalstudio.com/#about'));
  assert.match(section,/media\/armamento-dental-wordmark\.svg/);
  assert.match(section,/media\/dawney-animal-clinic\.webp/);
- for(const control of ['data-client-prev','data-client-next','data-client-dot="0"','data-client-dot="1"']){
+ for(const control of ['data-client-prev','data-client-next','data-client-dot="0"','data-client-dot="1"','data-client-dot="2"','data-client-dot="3"','data-client-dot="4"','data-client-dot="5"']){
   assert.ok(section.includes(control),control);
  }
  assert.doesNotMatch(section,/client-placeholder-one|client-placeholder-two|SAMPLE PORTFOLIO/);
