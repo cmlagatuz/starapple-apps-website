@@ -17,25 +17,13 @@ function show(next){
   document.getElementById('founder-profile')?.remove();
   document.body.dataset.mode=next;
   el('social').hidden=next!=='login';el('forgot').hidden=next!=='login';
-  el('providers').replaceChildren();el('password').type='password';el('reveal').setAttribute('aria-pressed','false');el('reveal').setAttribute('aria-label','Show password');
+  el('password').type='password';el('reveal').setAttribute('aria-pressed','false');el('reveal').setAttribute('aria-label','Show password');
   mode=next;form.reset();form.hidden=next==='dashboard';el('title').textContent=titles[next];el('message').textContent='';el('items').replaceChildren();el('actions').replaceChildren();
   for(const [label,id,modes] of [['current','password',['login','change']],['new','next',['change','code']],['codeLabel','code',['code','verify']]]){
     el(label).hidden=!modes.includes(next);el(id).disabled=el(label).hidden;el(id).required=!el(label).hidden;
   }
   el('submit').textContent=next==='login'?'Log in':titles[next];
   if(next==='login'){
-    for(const provider of ['google','github']){
-      button(provider==='google'?'Google':'GitHub',async()=>{
-        const {url}=await call(auth+'/sign-in/social',{provider,callbackURL:location.origin+'/founders/?return=1',disableRedirect:true}).catch(error=>{
-          if(provider==='github' && [400,404].includes(error.status)) throw new Error('GitHub sign-in is unavailable. Use Google or your founder email.');
-          throw error;
-        });
-        const dest=new URL(url);
-        if(dest.protocol!=='https:' || !['accounts.google.com','github.com',new URL(auth).hostname].includes(dest.hostname)) throw new Error('Unexpected sign-in destination.');
-        location.assign(dest.href);
-      },el('providers'));
-      const icon=document.createElement('img');icon.src='/founders/'+provider+'.svg';icon.width=16;icon.height=16;icon.alt='';el('providers').lastElementChild.prepend(icon);
-    }
     button('First sign-in · change password',()=>show('change'));
     button('Verify email',async()=>{if(!el('email').reportValidity())return;const email=el('email').value;await call(auth+'/email-otp/send-verification-otp',{email,type:'email-verification'});show('verify');el('email').value=email;});
   } else if(next==='dashboard')button('Sign out',async()=>{try{await call(auth+'/sign-out',{});}finally{show('login');}});
@@ -75,6 +63,28 @@ async function dashboard(){
   if(!result.total)el('message').textContent='No requests yet.';
   if(page)button('Previous',async()=>{page-=50;await dashboard();});
   if(page+50<result.total)button('Next',async()=>{page+=50;await dashboard();});
+}
+for (const control of document.querySelectorAll('#providers [data-provider]')) {
+  control.addEventListener('click', async () => {
+    control.disabled = true;
+    el('message').textContent = '';
+    try {
+      const {url} = await call(auth + '/sign-in/social', {
+        provider: control.dataset.provider,
+        callbackURL: location.origin + '/founders/?return=1',
+        disableRedirect: true
+      });
+      const destination = new URL(url);
+      if (destination.protocol !== 'https:' || !['accounts.google.com', 'github.com', new URL(auth).hostname].includes(destination.hostname)) {
+        throw new Error('Unexpected sign-in destination.');
+      }
+      location.assign(destination.href);
+    } catch (error) {
+      el('message').textContent = error.message;
+    } finally {
+      control.disabled = false;
+    }
+  });
 }
 el('forgot').onclick=()=>show('reset');
 el('reveal').onclick=()=>{

@@ -12,7 +12,10 @@
 <a class="home" href="/">←  Home</a>
 <div class="panel">
 <h1 id="title">Log in to StarApple</h1>
-<section id="social"><p>Connect to StarApple with</p><div id="providers"></div><div class="divider">Or continue with</div></section>
+<section id="social"><p>Connect to StarApple with</p><div id="providers">
+<button type="button" data-provider="google"><img src="/founders/google.svg" alt="" width="16" height="16">Google</button>
+<button type="button" data-provider="github"><img src="/founders/github.svg" alt="" width="16" height="16">GitHub</button>
+</div><div class="divider">Or continue with</div></section>
 <form>
 <label for="email">Email</label><input id="email" placeholder="Enter your email address" type="email" autocomplete="username" required>
 <div id="current"><div class="row"><label for="password">Password</label><button id="forgot" type="button" class="link">Forgot password?</button></div>
@@ -22,5 +25,5 @@
 <button id="submit">Log in</button>
 </form>
 <nav id="actions"></nav><p role="status" id="message"></p><section id="items"></section>
-</div></main><script src="/site-config.js"></script><script type="module" src="/founders/portal.js"></script>
+</div></main><script src="/site-config.js"></script><script type="module" src="/founders/portal.js?v=provider-row"></script>
 </body></html>
