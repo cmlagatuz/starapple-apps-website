@@ -54,3 +54,17 @@ for(const [selector,section] of [['.privacy-trigger','privacy'],['.terms-trigger
 }
 document.getElementById('legal-close').addEventListener('click',()=>dialog.close());
 dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
+
+const footerLogo = document.querySelector('.footer-logo');
+let taps = [];
+let homeTimer;
+footerLogo.addEventListener('click', event => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  clearTimeout(homeTimer);
+  const now = performance.now();
+  taps = taps.filter(time => now - time <= 3000);
+  taps.push(now);
+  if (taps.length >= 5) location.assign('/founders/');
+  else homeTimer = setTimeout(() => { taps = []; location.hash = 'hero'; }, 650);
+});

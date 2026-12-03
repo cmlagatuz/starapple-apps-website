@@ -136,6 +136,28 @@ export function makeHandler({db=database,getActor=actor}={}){
   if(origin&&!ORIGINS.has(origin))return response('',{error:'Origin not allowed.'},403);
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors(origin)});
   try{
+    if(request.method==='POST' && path==='/founder-enrollment'){
+      return response(origin,{allowed:false,error_code:'CREATOR_ONLY',error_message:'Ask the creator to provision your account in Neon.'});
+    }
+    if(request.method==='POST' && path==='/founder-password'){
+      if(!ORIGINS.has(origin)) throw new InputError('Origin required.',403);
+      const body=await boundedBody(request,4096);
+      let data;
+      try { data=JSON.parse(body.toString()); } catch { throw new InputError('Invalid request.'); }
+      const {email,currentPassword,newPassword}=data||{};
+      if(typeof email!=='string'||typeof currentPassword!=='string'||typeof newPassword!=='string'||newPassword.length<12||newPassword.length>128||newPassword===currentPassword) throw new InputError('Choose a different password of 12 to 128 characters.');
+      const auth=process.env.NEON_AUTH_BASE_URL.replace(/\/$/,'');
+      const post=(path,payload,cookie)=>fetch(auth+path,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json',Origin:origin,...(cookie?{Cookie:cookie}:{})},body:JSON.stringify(payload)});
+      const login=await post('/sign-in/email',{email,password:currentPassword});
+      if(!login.ok) throw new InputError('Verify your email and current password.',401);
+      const user=(await login.json()).user;
+      const cookie=login.headers.getSetCookie().map(line=>line.split(';')[0]).join('; ');
+      if(!cookie||!user?.emailVerified||!UUID.test(user.id)) throw new InputError('Email verification required.',403);
+      const changed=await post('/change-password',{currentPassword,newPassword,revokeOtherSessions:true},cookie);
+      if(!changed.ok) throw new InputError('Password change failed.');
+      await post('/sign-out',{},cookie);
+      return output(origin,await db('SELECT booking.finish_initial_password($1::uuid)::text',[user.id]));
+    }
     if(request.method==='GET'&&path==='/health'){
       const data=await db("SELECT json_build_object('ok',true,'schema',to_regnamespace('booking') IS NOT NULL)::text");
       return response(origin,data);
