@@ -17,6 +17,27 @@ export function initCalendar() {
   const next = document.getElementById('cal-next');
   const slots = document.querySelectorAll('#time-slots button');
   const maxOffset = (last.getUTCFullYear()-start.getUTCFullYear())*12+last.getUTCMonth()-start.getUTCMonth();
+  let occupied=null,revision=0;
+  const status=document.getElementById('availability-status');
+  const retry=document.getElementById('calendar-retry');
+  const dialog=document.getElementById('meeting-dialog');
+  async function refresh(){
+    const request=++revision;
+    try{
+      const url=new URL('calendar',new URL(window.STARAPPLE_CONFIG.apiEndpoint,location.href));
+      const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+      if(!response.ok)throw Error();
+      const data=await response.json();if(request!==revision)return;
+      occupied=data;retry.hidden=true;
+      if((occupied[selectedDate]||[]).includes(selectedTime))selectedTime='';
+      if((occupied[selectedDate]||[]).length===slots.length)selectedDate='';
+      status.textContent='Greyed-out times are already reserved. Times shown in Philippine time.';
+    }catch{
+      if(request!==revision)return;
+      occupied=null;selectedTime='';retry.hidden=false;status.textContent='Availability could not be loaded.';
+    }
+    render();
+  }
   function render() {
     const month = makeUTC(start.getUTCFullYear(), start.getUTCMonth()+offset);
     const y = month.getUTCFullYear(), m = month.getUTCMonth();
@@ -30,13 +51,29 @@ export function initCalendar() {
       const button = document.createElement('button'); button.type='button'; button.textContent=String(day);
       button.setAttribute('aria-label', dt.toLocaleDateString('en-US',{timeZone:'UTC',weekday:'long',month:'long',day:'numeric',year:'numeric'}));
       button.disabled = dt <= today || dt > last || dayOfWeek === 0 || dayOfWeek === 6;
+      const full=(occupied?.[iso]||[]).length===slots.length;
+      if(full){
+        const label=document.createElement('small');label.textContent='Fully booked';button.append(label);
+        button.setAttribute('aria-label',button.getAttribute('aria-label')+', fully booked');
+      }
+      button.disabled ||= full || !occupied;
       button.classList.toggle('is-selected', iso === selectedDate);
       button.setAttribute('aria-pressed', String(iso === selectedDate));
       if (dt.getTime() === today.getTime()) button.classList.add('is-today');
-      button.addEventListener('click', () => { selectedDate=iso; render(); });
+      button.addEventListener('click', () => { selectedDate=iso; selectedTime=''; render(); });
       daysHost.appendChild(button);
     }
+    slots.forEach(button=>{
+      const taken=(occupied?.[selectedDate]||[]).includes(button.dataset.time);
+      button.disabled=!occupied||!selectedDate||taken;
+      button.classList.toggle('is-selected',button.dataset.time===selectedTime);
+      button.setAttribute('aria-pressed',String(button.dataset.time===selectedTime));
+    });
   }
+  retry.onclick=refresh;
+  new MutationObserver(()=>{if(dialog.open)refresh();}).observe(dialog,{attributes:true,attributeFilter:['open']});
+  window.addEventListener('focus',()=>{if(dialog.open)refresh();});
+  setInterval(()=>{if(dialog.open&&!document.hidden)refresh();},30000);
   prev.addEventListener('click', () => { offset=Math.max(0,offset-1); render(); });
   next.addEventListener('click', () => { offset=Math.min(maxOffset,offset+1); render(); });
   slots.forEach(button => button.addEventListener('click', () => {
@@ -44,5 +81,5 @@ export function initCalendar() {
     slots.forEach(b => { b.classList.toggle('is-selected', b === button); b.setAttribute('aria-pressed', String(b === button)); });
   }));
   render();
-  return { getSelection: () => ({date:selectedDate,time:selectedTime,timezone:MANILA_TIMEZONE}), reset: () => {selectedDate='';selectedTime='';slots.forEach(b => {b.classList.remove('is-selected');b.setAttribute('aria-pressed','false');});render();} };
+  return { refresh, getSelection: () => ({date:selectedDate,time:selectedTime,timezone:MANILA_TIMEZONE}), reset: () => {selectedDate='';selectedTime='';refresh();slots.forEach(b => {b.classList.remove('is-selected');b.setAttribute('aria-pressed','false');});render();} };
 }

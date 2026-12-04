@@ -54,12 +54,19 @@ export function renderTracker(host,data,kind,offset,actions){
     card.append(facts);
     const details=node('details','request-details');details.append(node('summary','','Request details'));
     const more=node('dl','request-facts');more.append(fact('Received',localDate.format(new Date(row.created_at))),fact('Service',row.scope));
+    if(meetings && row.meeting_url){
+      more.append(fact('Meeting link',row.meeting_url),fact('Confirmation email',row.confirmation_sent_at?'Sent':'Queued'));
+    }
     if(row.timeline)more.append(fact('Timeline',row.timeline));
     if(row.brief)more.append(fact('Client notes',row.brief));
     details.append(more);card.append(details);
     const bar=node('div','request-actions');
     for(const [next,label] of transitions[kind][row.status]||[]){
-      bar.append(control(label,()=>actions.transition(row,next),next==='declined'?'quiet-action':'primary-action'));
+      if(next==='confirmed'){
+        const link=node('input','meeting-link');link.type='url';link.required=true;
+        link.placeholder='Paste Zoom or Google Meet link';link.setAttribute('aria-label',link.placeholder);
+        bar.append(link,control(label,()=>{if(link.reportValidity())return actions.transition(row,next,link.value.trim());},'primary-action'));
+      }else bar.append(control(label,()=>actions.transition(row,next),next==='declined'?'quiet-action':'primary-action'));
     }
     if(!meetings){
       const compose=node('a','compose','Compose email');

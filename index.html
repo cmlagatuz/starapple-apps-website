@@ -622,7 +622,7 @@
             <label class="calendar-label time-label">Preferred time <span>*</span> <small>Philippine Time (UTC+8)</small></label><div class="time-slots" id="time-slots" role="group" aria-label="Select preferred meeting time"><button type="button" data-time="09:00">9:00 AM</button><button type="button" data-time="11:00">11:00 AM</button><button type="button" data-time="14:00">2:00 PM</button><button type="button" data-time="16:00">4:00 PM</button></div>
             <div class="form-field"><label for="meet-notes">Anything on your mind?</label><textarea id="meet-notes" name="brief" rows="2" maxlength="2000" placeholder="Tell us what you'd like to discuss…"></textarea></div>
             <label class="check-label"><input type="checkbox" name="consent" required /><span>I agree to be contacted about this meeting. <a href="#privacy" class="privacy-trigger">Privacy details</a></span></label>
-            <div class="fine-print">These are preferred slots, not live availability. We'll confirm your meeting by email.</div>
+            <div class="fine-print"><span id="availability-status" role="status">Checking availability…</span> <button type="button" id="calendar-retry" hidden>Retry</button></div>
             <div class="hp"><label>Leave this blank<input name="website" tabindex="-1" autocomplete="off" /></label></div>
             <button class="button button-purple button-block form-submit" type="submit">Request a meeting <span aria-hidden="true">↗</span></button><p class="form-message" id="meeting-message" role="status" aria-live="polite"></p>
           </form>

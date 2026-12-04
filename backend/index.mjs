@@ -130,6 +130,34 @@ async function actor(request){
     return claims.sub;
   }catch{throw new InputError('Invalid or expired session. Sign in again.',401);}
 }
+export function meetingLink(value){
+  let url;
+  try{url=new URL(value);}catch{throw new InputError('Enter a Zoom or Google Meet joining link.');}
+  const meet=url.hostname==='meet.google.com' && /^\/[a-z]{3}-[a-z]{4}-[a-z]{3}\/?$/.test(url.pathname);
+  const zoom=(url.hostname==='zoom.us'||url.hostname.endsWith('.zoom.us')) && /^\/(j\/\d+|my\/[a-z0-9._-]+)\/?$/i.test(url.pathname);
+  if(url.protocol!=='https:'||url.username||url.password||url.port||(!meet&&!zoom)||url.href.length>2048)throw new InputError('Enter a Zoom or Google Meet joining link.');
+  return url.href;
+}
+export async function deliverMeetingMail(db,send=fetch,target=null){
+  const from=process.env.BOOKING_MAIL_FROM,key=process.env.RESEND_API_KEY;
+  if(!key||!/^no-?reply@[a-z0-9.-]+$/i.test(from||''))return {configured:false};
+  for(let i=0;i<(target?2:10);i++){
+    const job=await db('SELECT booking.claim_mail($1::text)::text',[target]);
+    if(!job.id)break;
+    const when=job.day+' at '+job.time+' (Philippine time)';
+    const body=job.event==='received'
+      ? 'We received your appointment request for '+when+'. Your time is reserved while our founders review it. We will email you when it is confirmed.'
+      : 'Your appointment for '+when+' is confirmed. Join the meeting here: '+job.link;
+    const res=await send('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':'meeting/'+job.id+'/'+job.event},body:JSON.stringify({from:'StarApple Apps LLC <'+from+'>',to:[job.recipient],subject:job.reference,text:body+'\n\nRequest reference: '+job.reference+'\nStarApple Apps LLC'})});
+    if(!res.ok)throw Error('Email delivery pending');
+    await db('SELECT booking.finish_mail($1::uuid,$2::text)::text',[job.id,job.event]);
+  }
+  return {configured:true};
+}
+async function tryMeetingMail(db,target){
+  // The reservation is committed. A delivery failure stays queued for the schedule.
+  try{await deliverMeetingMail(db,fetch,target);}catch{console.warn('Appointment email queued for retry.');}
+}
 export function makeHandler({db=database,getActor=actor}={}){
  return {async fetch(request){
   const origin=request.headers.get('origin')||'',path=new URL(request.url).pathname.replace(/\/+$/,'')||'/';
@@ -161,6 +189,14 @@ export function makeHandler({db=database,getActor=actor}={}){
       await post('/sign-out',{},cookie);
       return output(origin,await db('SELECT booking.finish_initial_password($1::uuid)::text',[user.id]));
     }
+    if(request.method==='POST' && path==='/meeting-mail'){
+      const invocation=request.headers.get('x-neon-trigger-invocation-id');
+      if(!invocation)throw new InputError('Unauthorized.',401);
+      const event=JSON.parse((await boundedBody(request,8192)).toString());
+      if(event.invocation_id!==invocation||event.trigger?.type!=='schedule'||event.trigger?.name!=='meeting-mail')throw new InputError('Unauthorized.',401);
+      return response(origin,await deliverMeetingMail(db));
+    }
+    if(request.method==='GET' && path==='/calendar')return output(origin,await db('SELECT booking.calendar_slots()::text'));
     if(request.method==='GET'&&path==='/health'){
       const data=await db("SELECT json_build_object('ok',true,'schema',to_regnamespace('booking') IS NOT NULL)::text");
       return response(origin,data);
@@ -174,7 +210,9 @@ export function makeHandler({db=database,getActor=actor}={}){
     if(request.method==='POST'&&path==='/inquiries'){
       if(!ORIGINS.has(origin))throw new InputError('Origin required.',403);
       const {requestId,payloadHash,payload,file}=await parseInquiry(request);
-      return output(origin,await db('SELECT booking.submit($1::uuid,$2::text,$3::jsonb,$4::text)::text',[requestId,payloadHash,JSON.stringify(payload),file]),201);
+      const result=await db('SELECT booking.submit($1::uuid,$2::text,$3::jsonb,$4::text)::text',[requestId,payloadHash,JSON.stringify(payload),file]);
+      if(payload.kind==='meeting' && result.reference)await tryMeetingMail(db,result.reference);
+      return output(origin,result,201);
     }
     if(path.startsWith('/admin/')){
       const id=await getActor(request);
@@ -203,6 +241,11 @@ export function makeHandler({db=database,getActor=actor}={}){
         if(!(request.headers.get('content-type')||'').startsWith('application/json'))throw new InputError('Expected JSON.',415);
         let payload;try{payload=JSON.parse((await boundedBody(request,4096)).toString('utf8'));}catch(e){if(e instanceof InputError)throw e;throw new InputError('Invalid JSON.');}
         if(!payload||!UUID.test(payload.id)||!Number.isInteger(payload.version)||payload.version<1||!['confirmed','declined','completed','reviewing','proposal','accepted'].includes(payload.status))throw new InputError('Invalid status request.');
+        if(payload.status==='confirmed'){
+          const result=await db('SELECT booking.confirm_meeting($1::uuid,$2::uuid,$3::integer,$4::text)::text',[id,payload.id,payload.version,meetingLink(payload.meetingUrl)]);
+          if(result.ok)await tryMeetingMail(db,payload.id);
+          return output(origin,result);
+        }
         return output(origin,await db('SELECT booking.admin_transition($1::uuid,$2::uuid,$3::integer,$4::text)::text',[id,payload.id,payload.version,payload.status]));
       }
       if(request.method==='GET'&&path==='/admin/attachment'){

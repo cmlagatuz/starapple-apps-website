@@ -179,7 +179,9 @@ Official reference: [Connect a custom domain — Firebase Hosting](https://fireb
 
 **Why not React / Tailwind?** This specific brochure/portal is small enough for a clean no-framework setup, minimizing runtime bundles, breaking upgrades, and hosting requirements. The frontend can be migrated to React/Vite later without changing the Firebase inquiry API.
 
-**Does the calendar read real availability?** No. It is a date/time preference request, Monday–Friday, next 90 days, with selectable time slots in **Asia/Manila**. A scheduling or calendar-provider integration is a separate task. The UI explicitly states that no meeting is confirmed until staff reply.
+**How does appointment availability work?** A request reserves its Philippine-time slot immediately. The calendar disables occupied times and labels dates with all four times reserved as fully booked. Declining the last active request for a time releases it. Founders paste a Zoom or Google Meet joining link when confirming in `/founders`.
+
+The Neon `booking` function queues a receipt on submission and a confirmation with the meeting link on approval. Both messages use the exact SAP request reference as the subject. For delivery, verify a sending domain in Resend and set `BOOKING_MAIL_FROM` to a noreply address on that domain and `RESEND_API_KEY` to a sending key in the production function environment. Delivery is attempted immediately. The hourly `meeting-mail` Neon trigger retries pending mail for upcoming active appointments.
 
 **Do forms work with Hosting alone?** No. Hosting serves the SPA; the Function API, Firestore database, Storage bucket, and rules must also be deployed. If the API is absent the UI shows an error instead of a fake success.
 

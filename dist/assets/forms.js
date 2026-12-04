@@ -19,7 +19,7 @@ async function submit(formData) {
   try {
     const kind = formData.get('kind');
     if (kind === 'meeting') {
-      formData.set('meetingMethod', 'email');
+      formData.set('meetingMethod', 'video');
       formData.set('scope', 'Discovery consultation');
     }
     const fingerprint = JSON.stringify(Array.from(formData, ([key, value]) =>
@@ -70,9 +70,9 @@ export function initForms() {
     await withSubmitting(meetingForm.querySelector('[type="submit"]'), async () => {
       try {
         const ref = await submit(fd);
-        showMessage(meetingMessage, `Received! Your request reference is ${ref}. A meeting is not confirmed until we reply.`, 'success');
+        showMessage(meetingMessage, `Received! Your request reference is ${ref}. Your time is reserved while our founders review your request.`, 'success');
         meetingForm.reset(); calendar.reset(); burstConfetti();
-      } catch (err) { showMessage(meetingMessage, err.message, 'error'); }
+      } catch (err) { calendar.refresh();showMessage(meetingMessage, err.message, 'error'); }
     });
   });
 

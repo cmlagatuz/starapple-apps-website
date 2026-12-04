@@ -81,7 +81,7 @@ async function dashboard(){
   }
   renderTracker(el('items'),result,trackerKind,page,{
     navigate:async(kind,offset)=>{trackerKind=kind;page=offset;await dashboard();},
-    transition:async(row,status)=>{await admin('status',{id:row.id,version:row.version,status});await dashboard();},
+    transition:async(row,status,meetingUrl)=>{await admin('status',{id:row.id,version:row.version,status,meetingUrl});await dashboard();},
     logReply:async(row)=>{await admin('quote-reply?id='+encodeURIComponent(row.id),{});await dashboard();},
     error:message=>{el('message').textContent=message;}
   });
