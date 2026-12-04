@@ -153,6 +153,8 @@ export function makeHandler({db=database,getActor=actor}={}){
       const user=(await login.json()).user;
       const cookie=login.headers.getSetCookie().map(line=>line.split(';')[0]).join('; ');
       if(!cookie||!user?.emailVerified||!UUID.test(user.id)) throw new InputError('Email verification required.',403);
+      const access=await db('SELECT booking.founder_access($1::uuid)::text',[user.id]);
+      if(access.state!=='change_password') throw new InputError('Founder onboarding is unavailable.',403);
       const changed=await post('/change-password',{currentPassword,newPassword,revokeOtherSessions:true},cookie);
       if(!changed.ok) throw new InputError('Password change failed.');
       await post('/sign-out',{},cookie);
@@ -175,6 +177,9 @@ export function makeHandler({db=database,getActor=actor}={}){
     }
     if(path.startsWith('/admin/')){
       const id=await getActor(request);
+      if(request.method==='GET' && path==='/admin/access'){
+        return output(origin,await db('SELECT booking.founder_access($1::uuid)::text',[id]));
+      }
       if(request.method==='GET'&&path==='/admin/inquiries'){
         const offset=Number(new URL(request.url).searchParams.get('offset')||0);
         if(!Number.isInteger(offset)||offset<0||offset>10000)throw new InputError('Invalid page.');

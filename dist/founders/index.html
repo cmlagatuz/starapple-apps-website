@@ -3,27 +3,29 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-<title>Founder access · StarApple</title><link rel="icon" href="/favicon.svg">
-<link rel="stylesheet" href="/founders/portal.css">
+<title>Founder access · StarApple Apps</title><link rel="icon" href="/founders/starapple-apps.png">
+<link rel="stylesheet" href="/founders/portal.css?v=founder-onboarding">
 </head>
 <body>
-<aside aria-label="StarApple Apps LLC"><div><img src="/favicon.svg" width="44" height="44" alt=""><p>StarApple Apps LLC<br>Founder workspace</p></div></aside>
+<aside aria-label="StarApple Apps LLC"><div><img src="/founders/starapple-apps.png" width="72" height="72" alt=""><p>StarApple Apps LLC<br>Founder workspace</p></div></aside>
 <main>
 <a class="home" href="/">←  Home</a>
 <div class="panel">
-<h1 id="title">Log in to StarApple</h1>
-<section id="social"><p>Connect to StarApple with</p><div id="providers">
+<img class="mobile-emblem" src="/founders/starapple-apps.png" width="72" height="72" alt="">
+<h1 id="title">Log in to StarApple Apps</h1>
+<section id="social"><p>Connect to StarApple Apps with</p><div id="providers">
 <button type="button" data-provider="google"><img src="/founders/google.svg" alt="" width="16" height="16">Google</button>
 <button type="button" data-provider="github"><img src="/founders/github.svg" alt="" width="16" height="16">GitHub</button>
 </div><div class="divider">Or continue with</div></section>
 <form>
-<label for="email">Email</label><input id="email" placeholder="Enter your email address" type="email" autocomplete="username" required>
+<label id="emailLabel" for="email">Email</label><input id="email" placeholder="Enter your email address" type="email" autocomplete="username" required>
 <div id="current"><div class="row"><label for="password">Password</label><button id="forgot" type="button" class="link">Forgot password?</button></div>
 <div class="password"><input id="password" placeholder="Enter your password" type="password" autocomplete="current-password" required><button type="button" id="reveal" aria-label="Show password" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
-<label id="new" hidden>New password<input id="next" type="password" autocomplete="new-password" minlength="12" maxlength="128"></label>
+<label id="new" hidden>New password<input id="next" placeholder="Enter new password" type="password" autocomplete="new-password" minlength="12" maxlength="128"></label>
+<label id="confirmation" hidden>Retype new password<input id="confirm" type="password" autocomplete="new-password" placeholder="Retype new password"></label>
 <label id="codeLabel" hidden>Email code<input id="code" inputmode="numeric" autocomplete="one-time-code"></label>
 <button id="submit">Log in</button>
 </form>
 <nav id="actions"></nav><p role="status" id="message"></p><section id="items"></section>
-</div></main><script src="/site-config.js"></script><script type="module" src="/founders/portal.js?v=provider-row"></script>
+</div></main><script src="/site-config.js"></script><script type="module" src="/founders/portal.js?v=founder-onboarding"></script>
 </body></html>
