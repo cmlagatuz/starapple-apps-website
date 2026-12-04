@@ -41,11 +41,12 @@ function show(next){
   el('emailLabel').hidden=el('email').hidden=el('email').disabled=next==='change';
   document.body.dataset.mode=next;
   el('social').hidden=next!=='login';el('forgot').hidden=next!=='login';
-  el('password').type='password';el('reveal').setAttribute('aria-pressed','false');el('reveal').setAttribute('aria-label','Show password');
+  for(const control of eyes) setVisible(control,false);
   mode=next;form.reset();form.hidden=next==='dashboard';el('title').textContent=titles[next];el('message').textContent='';el('items').replaceChildren();el('actions').replaceChildren();
   for(const [label,id,modes] of [['current','password',['login']],['confirmation','confirm',['change','code']],['new','next',['change','code']],['codeLabel','code',['code','verify','providerCode']]]){
     el(label).hidden=!modes.includes(next);el(id).disabled=el(label).hidden;el(id).required=!el(label).hidden;
   }
+  validateConfirmation();
   el('submit').textContent=next==='login'?'Log in':titles[next];
   if(next==='dashboard')button('Sign out',async()=>{try{await call(auth+'/sign-out',{});}finally{show('login');}});
   else if(next!=='login') button('Back to sign-in',()=>show('login'));
@@ -104,12 +105,39 @@ for (const control of document.querySelectorAll('#providers [data-provider]')) {
   });
 }
 el('forgot').onclick=()=>show('reset');
-el('reveal').onclick=()=>{
-  const visible=el('password').type==='password';
-  el('password').type=visible?'text':'password';
-  el('reveal').setAttribute('aria-pressed',String(visible));
-  el('reveal').setAttribute('aria-label',visible?'Hide password':'Show password');
-};
+const eyes=document.querySelectorAll('button.reveal');
+function setVisible(button,visible){
+  const field=el(button.getAttribute('aria-controls'));
+  field.type=visible?'text':'password';
+  button.setAttribute('aria-pressed',String(visible));
+  button.setAttribute('aria-label',(visible?'Hide ':'Show ')+button.dataset.fieldLabel);
+  button.querySelector('.pupil').removeAttribute('transform');
+}
+for(const button of eyes){
+  button.dataset.fieldLabel=button.getAttribute('aria-label').slice(5);
+  button.append(el('eye-icon').content.cloneNode(true));
+  button.onclick=()=>setVisible(button,button.getAttribute('aria-pressed')!=='true');
+}
+document.addEventListener('pointermove',event=>{
+  if(event.pointerType==='touch'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  for(const button of eyes){
+    if(button.getAttribute('aria-pressed')!=='true')continue;
+    const bounds=button.getBoundingClientRect();
+    const dx=event.clientX-bounds.left-bounds.width/2;
+    const dy=event.clientY-bounds.top-bounds.height/2;
+    const scale=Math.max(30,Math.hypot(dx,dy));
+    button.querySelector('.pupil').setAttribute('transform',`translate(${3*dx/scale} ${2*dy/scale})`);
+  }
+});
+function validateConfirmation(){
+  const confirm=el('confirm');
+  const mismatch=!confirm.disabled && confirm.value.length>0 && confirm.value!==el('next').value;
+  const message=mismatch?'Passwords do not match. Retype the new password.':'';
+  confirm.setCustomValidity(message);
+  confirm.setAttribute('aria-invalid',String(mismatch));
+  el('match-error').textContent=message;
+}
+for(const id of ['next','confirm'])el(id).addEventListener('input',validateConfirmation);
 async function enterPortal(credentials){
   try {
     const access=await admin('access');

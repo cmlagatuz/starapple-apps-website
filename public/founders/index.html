@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>Founder access · StarApple Apps</title><link rel="icon" href="/founders/starapple-apps.png">
-<link rel="stylesheet" href="/founders/portal.css?v=managed-signin">
+<link rel="stylesheet" href="/founders/portal.css?v=password-eyes">
 </head>
 <body>
 <aside aria-label="StarApple Apps LLC"><div><img src="/founders/starapple-apps.png" width="72" height="72" alt=""><p>StarApple Apps LLC<br>Founder workspace</p></div></aside>
@@ -17,15 +17,18 @@
 <button type="button" data-provider="google"><img src="/founders/google.svg" alt="" width="16" height="16">Google</button>
 <button type="button" data-provider="github"><img src="/founders/github.svg" alt="" width="16" height="16">GitHub</button>
 </div><div class="divider">Or continue with</div></section>
+<template id="eye-icon"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+<g class="eye-open"><path d="M2 12Q12 -1 22 12Q12 25 2 12Z"/><circle class="pupil" cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/></g>
+<path class="eye-closed" d="M3 10Q12 19 21 10 M6 13l-2 2 M12 15v2.5 M18 13l2 2"/></svg></template>
 <form>
 <label id="emailLabel" for="email">Email</label><input id="email" placeholder="Enter your email address" type="email" autocomplete="username" required>
 <div id="current"><div class="row"><label for="password">Password</label><button id="forgot" type="button" class="link">Set or reset password</button></div>
-<div class="password"><input id="password" placeholder="Enter your password" type="password" autocomplete="current-password" required><button type="button" id="reveal" aria-label="Show password" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
-<label id="new" hidden>New password<input id="next" placeholder="Enter new password" type="password" autocomplete="new-password" minlength="12" maxlength="128"></label>
-<label id="confirmation" hidden>Retype new password<input id="confirm" type="password" autocomplete="new-password" placeholder="Retype new password"></label>
+<div class="password"><input id="password" type="password" placeholder="Enter your password" autocomplete="current-password" required><button type="button" class="reveal" aria-controls="password" aria-label="Show password" aria-pressed="false"></button></div></div>
+<div id="new" hidden><label for="next">New password</label><div class="password"><input id="next" type="password" placeholder="At least 8 characters" autocomplete="new-password" minlength="8" maxlength="128"><button type="button" class="reveal" aria-controls="next" aria-label="Show new password" aria-pressed="false"></button></div></div>
+<div id="confirmation" hidden><label for="confirm">Retype new password</label><div class="password"><input id="confirm" type="password" placeholder="Retype new password" autocomplete="new-password" aria-describedby="match-error" maxlength="128"><button type="button" class="reveal" aria-controls="confirm" aria-label="Show retyped password" aria-pressed="false"></button></div><p id="match-error" aria-live="polite"></p></div>
 <label id="codeLabel" hidden>Email code<input id="code" inputmode="numeric" autocomplete="one-time-code"></label>
 <button id="submit">Log in</button>
 </form>
 <nav id="actions"></nav><p role="status" id="message"></p><section id="items"></section>
-</div></main><script src="/site-config.js"></script><script type="module" src="/founders/portal.js?v=managed-signin"></script>
+</div></main><script src="/site-config.js"></script><script type="module" src="/founders/portal.js?v=password-eyes"></script>
 </body></html>

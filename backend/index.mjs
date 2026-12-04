@@ -145,7 +145,8 @@ export function makeHandler({db=database,getActor=actor}={}){
       let data;
       try { data=JSON.parse(body.toString()); } catch { throw new InputError('Invalid request.'); }
       const {email,currentPassword,newPassword}=data||{};
-      if(typeof email!=='string'||typeof currentPassword!=='string'||typeof newPassword!=='string'||newPassword.length<12||newPassword.length>128||newPassword===currentPassword) throw new InputError('Choose a different password of 12 to 128 characters.');
+      if(typeof email!=='string'||typeof currentPassword!=='string'||typeof newPassword!=='string'||newPassword.length<8||newPassword.length>128) throw new InputError('Use 8 to 128 characters for the new password.');
+      if(newPassword===currentPassword) throw new InputError('Choose a password different from your temporary password.');
       const auth=process.env.NEON_AUTH_BASE_URL.replace(/\/$/,'');
       const post=(path,payload,cookie)=>fetch(auth+path,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json',Origin:origin,...(cookie?{Cookie:cookie}:{})},body:JSON.stringify(payload)});
       const login=await post('/sign-in/email',{email,password:currentPassword});
