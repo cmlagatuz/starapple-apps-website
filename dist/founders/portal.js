@@ -1,18 +1,40 @@
+import { createAuthClient } from '/assets/founder-auth.js';
 const auth='https://ep-solitary-block-bhb0oebn.neonauth.c-10.eu-central-1.aws.neon.tech/starapple/auth';
+const client=createAuthClient(auth);
 const api=new URL('.',window.STARAPPLE_CONFIG.apiEndpoint).href;
 const el=id=>document.getElementById(id);
 const form=document.querySelector('form');
-let mode, page=0, pendingLogin;
+let mode, page=0, pendingLogin, selectedProvider;
 async function call(url,body,headers={}) {
-  const response=await fetch(url,{method:body?'POST':'GET',credentials:url.startsWith(auth)?'include':'omit',cache:'no-store',headers:{...headers,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
-  if(!response.ok) {const err=new Error('Request failed. Check your details and try again.');err.status=response.status;err.code=(await response.json().catch(()=>({}))).code;throw err;}
-  return response.json();
+  if(url.startsWith(auth+'/')){
+    const routes={
+      '/get-session':()=>client.getSession(),
+      '/sign-in/email':()=>client.signIn.email(body),
+      '/sign-out':()=>client.signOut(),
+      '/email-otp/send-verification-otp':()=>client.emailOtp.sendVerificationOtp(body),
+      '/email-otp/reset-password':()=>client.emailOtp.resetPassword(body),
+      '/email-otp/request-password-reset':()=>client.emailOtp.requestPasswordReset(body),
+      '/email-otp/verify-email':()=>client.emailOtp.verifyEmail(body),
+      '/sign-in/email-otp':()=>client.signIn.emailOtp(body),
+      '/sign-in/social':()=>client.signIn.social(body)
+    };
+    const result=await routes[url.slice(auth.length)]();
+    if(result.error){
+      const error=new Error(result.error.message || 'Sign-in could not be completed.');
+      error.status=result.error.status;error.code=result.error.code;throw error;
+    }
+    return result.data;
+  }
+  const response=await fetch(url,{method:body?'POST':'GET',cache:'no-store',headers:{...headers,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+  const result=await response.json();
+  if(!response.ok){const error=new Error(result.error || 'The founder service is unavailable.');error.status=response.status;throw error;}
+  return result;
 }
 function button(label,fn,parent=el('actions')){
   const b=document.createElement('button');b.type='button';b.textContent=label;
   b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){el('message').textContent=e.message;}finally{b.disabled=false;}};parent.append(b);
 }
-const titles={login:'Log in to StarApple Apps',change:'Change your temporary password',reset:'Request a password reset',code:'Reset password',verify:'Verify your email',dashboard:'Appointments and quotes'};
+const titles={login:'Log in to StarApple Apps',change:'Change your temporary password',reset:'Set or reset password',code:'Reset password',verify:'Verify your email',providerEmail:'Verify founder email',providerCode:'Enter your founder email code',dashboard:'Appointments and quotes'};
 function show(next){
   document.getElementById('founder-profile')?.remove();
   if(next!=='change') pendingLogin=undefined;
@@ -21,7 +43,7 @@ function show(next){
   el('social').hidden=next!=='login';el('forgot').hidden=next!=='login';
   el('password').type='password';el('reveal').setAttribute('aria-pressed','false');el('reveal').setAttribute('aria-label','Show password');
   mode=next;form.reset();form.hidden=next==='dashboard';el('title').textContent=titles[next];el('message').textContent='';el('items').replaceChildren();el('actions').replaceChildren();
-  for(const [label,id,modes] of [['current','password',['login']],['confirmation','confirm',['change','code']],['new','next',['change','code']],['codeLabel','code',['code','verify']]]){
+  for(const [label,id,modes] of [['current','password',['login']],['confirmation','confirm',['change','code']],['new','next',['change','code']],['codeLabel','code',['code','verify','providerCode']]]){
     el(label).hidden=!modes.includes(next);el(id).disabled=el(label).hidden;el(id).required=!el(label).hidden;
   }
   el('submit').textContent=next==='login'?'Log in':titles[next];
@@ -29,7 +51,8 @@ function show(next){
   else if(next!=='login') button('Back to sign-in',()=>show('login'));
 }
 async function admin(path,body){
-  const {token}=await call(auth+'/token');return call(api+'admin/'+path,body,{Authorization:'Bearer '+token});
+  const session=await call(auth+'/get-session');
+  const token=session?.session?.token;if(!token)throw new Error('Your sign-in session could not be restored. Please sign in again.');return call(api+'admin/'+path,body,{Authorization:'Bearer '+token});
 }
 async function dashboard(){
   const result=await admin('inquiries?offset='+page);show('dashboard');
@@ -68,16 +91,11 @@ for (const control of document.querySelectorAll('#providers [data-provider]')) {
     control.disabled = true;
     el('message').textContent = '';
     try {
-      const {url} = await call(auth + '/sign-in/social', {
-        provider: control.dataset.provider,
-        callbackURL: location.origin + '/founders/?return=1',
-        disableRedirect: true
-      });
-      const destination = new URL(url);
-      if (destination.protocol !== 'https:' || !['accounts.google.com', 'github.com', new URL(auth).hostname].includes(destination.hostname)) {
-        throw new Error('Unexpected sign-in destination.');
-      }
-      location.assign(destination.href);
+      const email=el('email').value.trim();
+      selectedProvider=control.dataset.provider;
+      show('providerEmail');el('email').value=email;
+      el('message').textContent='Verify your founder email before continuing to '+(selectedProvider==='github'?'GitHub.':'Google.');
+      el('email').focus();
     } catch (error) {
       el('message').textContent = error.message;
     } finally {
@@ -108,7 +126,19 @@ async function enterPortal(credentials){
 form.onsubmit=async event=>{
   event.preventDefault();el('submit').disabled=true;const email=el('email').value.trim(),password=el('password').value,otp=el('code').value;
   try{
-    if(mode==='login'){
+    if(mode==='providerEmail'){
+      await call(auth+'/email-otp/send-verification-otp',{email,type:'sign-in'});
+      show('providerCode');el('email').value=email;
+      el('message').textContent='Check your approved founder inbox for the sign-in code.';
+    } else if(mode==='providerCode'){
+      await call(auth+'/sign-in/email-otp',{email,otp});
+      try {
+        const access=await admin('access');
+        if(access.state!=='ready')throw new Error('Use the email sign-in form to complete founder setup first. If you have no password, choose Set or reset password.');
+        sessionStorage.setItem('founder-oauth-subject',(await call(auth+'/get-session')).user.id);
+      } finally {await call(auth+'/sign-out',{});}
+      await call(auth+'/sign-in/social',{provider:selectedProvider,callbackURL:location.origin+'/founders/?return=1',errorCallbackURL:location.origin+'/founders/?return=1'});
+    } else if(mode==='login'){
       try { await call(auth+'/sign-in/email',{email,password}); }
       catch(error){
         if(error.code!=='EMAIL_NOT_VERIFIED') throw error;
@@ -124,11 +154,23 @@ form.onsubmit=async event=>{
       await call(api+'founder-password',{email:pendingLogin.email,currentPassword:pendingLogin.password,newPassword:el('next').value});
       await call(auth+'/sign-out',{}).catch(()=>{});show('login');el('message').textContent='Sign in with your new password.';}
     else if(mode==='reset'){await call(auth+'/email-otp/request-password-reset',{email});show('code');el('email').value=email;el('message').textContent='Check your inbox for a reset code.';}
-    else if(mode==='code'){if(el('next').value!==el('confirm').value) throw new Error('The passwords must match.');await call(auth+'/email-otp/reset-password',{email,otp,password:el('next').value});show('login');}
+    else if(mode==='code'){if(el('next').value!==el('confirm').value) throw new Error('The passwords must match.');await call(auth+'/email-otp/reset-password',{email,otp,password:el('next').value});show('login');el('email').value=email;el('message').textContent='Your password was saved. Sign in with it.';}
     else if(mode==='verify'){await call(auth+'/email-otp/verify-email',{email,otp});show('login');}
   }catch(e){el('message').textContent=e.status===403?'Access requires a verified founder account and a changed temporary password.':e.message;}
   finally{el('submit').disabled=false;}
 };
 show('login');
 
-if(new URLSearchParams(location.search).has('return')){history.replaceState(null,'','/founders/');enterPortal().catch(error=>{el('message').textContent=error.status===403?'Access is limited to approved founders.':error.message;});}
+async function finishSocialSignIn(){
+  const expected=sessionStorage.getItem('founder-oauth-subject');
+  sessionStorage.removeItem('founder-oauth-subject');
+  try{
+    const session=await call(auth+'/get-session');
+    if(!expected||session?.user?.id!==expected)throw new Error('Choose the provider account linked to your approved founder email.');
+    await enterPortal();
+  }catch(error){
+    await call(auth+'/sign-out',{}).catch(()=>{});
+    el('message').textContent=error.status===403?'Access is limited to approved founders.':error.message;
+  }finally{history.replaceState(null,'','/founders/');}
+}
+if(new URLSearchParams(location.search).has('return'))finishSocialSignIn();

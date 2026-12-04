@@ -10,3 +10,4 @@ functions/.env.*
 .DS_Store
 service-account*.json
 *serviceAccountKey*.json
+/dist/assets/founder-auth.js

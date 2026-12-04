@@ -1,5 +1,6 @@
 import { rm, mkdir, cp, readFile, writeFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { build } from 'esbuild';
 
 const root = process.cwd();
 const out = path.join(root, 'dist');
@@ -14,4 +15,9 @@ for (const file of files) {
 let html = await readFile(path.join(root, 'index.html'), 'utf8');
 html = html.replaceAll('/src/', '/assets/');
 await writeFile(path.join(out, 'index.html'), html);
+await build({
+  stdin: { contents: "export { createAuthClient } from '@neondatabase/auth';", resolveDir: root },
+  bundle: true, format: 'esm', platform: 'browser', minify: true,
+  outfile: path.join(out, 'assets/founder-auth.js')
+});
 console.log('Built static site to dist/');

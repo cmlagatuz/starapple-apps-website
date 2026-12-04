@@ -17,5 +17,11 @@
     "deploy:hosting": "npm run check && firebase deploy --only hosting",
     "deploy:all": "npm run check && firebase deploy --only functions,firestore,storage,hosting"
   },
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@neondatabase/auth": "0.7.0-beta"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
 }
