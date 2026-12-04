@@ -1,3 +1,4 @@
+import { renderTracker } from './tracker.js';
 import { createAuthClient } from '/assets/founder-auth.js';
 const auth='https://ep-solitary-block-bhb0oebn.neonauth.c-10.eu-central-1.aws.neon.tech/starapple/auth';
 const client=createAuthClient(auth);
@@ -34,8 +35,10 @@ function button(label,fn,parent=el('actions')){
   const b=document.createElement('button');b.type='button';b.textContent=label;
   b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){el('message').textContent=e.message;}finally{b.disabled=false;}};parent.append(b);
 }
-const titles={login:'Log in to StarApple Apps',change:'Change your temporary password',reset:'Set or reset password',code:'Reset password',verify:'Verify your email',providerEmail:'Verify founder email',providerCode:'Enter your founder email code',dashboard:'Appointments and quotes'};
+const titles={login:'Log in to StarApple Apps',change:'Change your temporary password',reset:'Reset your password',code:'Reset password',verify:'Verify your email',providerEmail:'Verify founder email',providerCode:'Enter your founder email code',dashboard:'Request tracker'};
+let trackerKind='meeting',listRevision=0;
 function show(next){
+  if(next!=='dashboard'){listRevision++;trackerKind='meeting';page=0;}
   document.getElementById('founder-profile')?.remove();
   if(next!=='change') pendingLogin=undefined;
   el('emailLabel').hidden=el('email').hidden=el('email').disabled=next==='change';
@@ -56,8 +59,10 @@ async function admin(path,body){
   const token=session?.session?.token;if(!token)throw new Error('Your sign-in session could not be restored. Please sign in again.');return call(api+'admin/'+path,body,{Authorization:'Bearer '+token});
 }
 async function dashboard(){
-  const result=await admin('inquiries?offset='+page);show('dashboard');
-  const session=await call(auth+'/get-session');
+  const revision=++listRevision;
+  const [result,session]=await Promise.all([admin('tracker?kind='+trackerKind+'&offset='+page),call(auth+'/get-session')]);
+  if(revision!==listRevision)return;
+  show('dashboard');
   if(session?.user){
     const profile=document.createElement('p');
     profile.id='founder-profile';
@@ -74,18 +79,12 @@ async function dashboard(){
     }
     el('title').after(profile);
   }
-  for(const row of result.items){
-    const card=document.createElement('article');const h=document.createElement('h2');h.textContent=row.name+' · '+row.status;card.append(h);
-    for(const value of [row.reference,row.email,row.company,row.kind==='meeting'?row.meeting_date+' '+row.meeting_time+' (Philippine time)':row.scope,row.brief]){
-      if(value){const line=document.createElement('p');line.textContent=value;card.append(line);}
-    }
-    const steps=row.kind==='meeting'?{requested:['confirmed','declined'],confirmed:['completed','declined']}:{requested:['reviewing','declined'],reviewing:['proposal','declined'],proposal:['accepted','declined']};
-    for(const status of steps[row.status]||[])button('Mark '+status,async()=>{await admin('status',{id:row.id,version:row.version,status});await dashboard();},card);
-    el('items').append(card);
-  }
-  if(!result.total)el('message').textContent='No requests yet.';
-  if(page)button('Previous',async()=>{page-=50;await dashboard();});
-  if(page+50<result.total)button('Next',async()=>{page+=50;await dashboard();});
+  renderTracker(el('items'),result,trackerKind,page,{
+    navigate:async(kind,offset)=>{trackerKind=kind;page=offset;await dashboard();},
+    transition:async(row,status)=>{await admin('status',{id:row.id,version:row.version,status});await dashboard();},
+    logReply:async(row)=>{await admin('quote-reply?id='+encodeURIComponent(row.id),{});await dashboard();},
+    error:message=>{el('message').textContent=message;}
+  });
 }
 for (const control of document.querySelectorAll('#providers [data-provider]')) {
   control.addEventListener('click', async () => {
@@ -162,7 +161,7 @@ form.onsubmit=async event=>{
       await call(auth+'/sign-in/email-otp',{email,otp});
       try {
         const access=await admin('access');
-        if(access.state!=='ready')throw new Error('Use the email sign-in form to complete founder setup first. If you have no password, choose Set or reset password.');
+        if(access.state!=='ready')throw new Error('Use the email sign-in form to complete founder setup first. Use the temporary password supplied by the creator.');
         sessionStorage.setItem('founder-oauth-subject',(await call(auth+'/get-session')).user.id);
       } finally {await call(auth+'/sign-out',{});}
       await call(auth+'/sign-in/social',{provider:selectedProvider,callbackURL:location.origin+'/founders/?return=1',errorCallbackURL:location.origin+'/founders/?return=1'});

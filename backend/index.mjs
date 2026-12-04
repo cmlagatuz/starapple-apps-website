@@ -181,6 +181,18 @@ export function makeHandler({db=database,getActor=actor}={}){
       if(request.method==='GET' && path==='/admin/access'){
         return output(origin,await db('SELECT booking.founder_access($1::uuid)::text',[id]));
       }
+      if(request.method==='GET' && path==='/admin/tracker'){
+        const params=new URL(request.url).searchParams;
+        const kind=params.get('kind'),offset=Number(params.get('offset')||0);
+        if(!['meeting','rfq'].includes(kind)||!Number.isSafeInteger(offset)||offset<0||offset>2147483647)throw new InputError('Invalid list.');
+        return output(origin,await db('SELECT booking.tracker_page($1::uuid,$2::text,$3::integer)::text',[id,kind,offset]));
+      }
+      if(request.method==='POST' && path==='/admin/quote-reply'){
+        if(!ORIGINS.has(origin))throw new InputError('Origin required.',403);
+        const ref=new URL(request.url).searchParams.get('id')||'';
+        if(!UUID.test(ref))throw new InputError('Invalid quote.');
+        return output(origin,await db('SELECT booking.log_quote_reply($1::uuid,$2::uuid)::text',[id,ref]));
+      }
       if(request.method==='GET'&&path==='/admin/inquiries'){
         const offset=Number(new URL(request.url).searchParams.get('offset')||0);
         if(!Number.isInteger(offset)||offset<0||offset>10000)throw new InputError('Invalid page.');
