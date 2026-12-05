@@ -17,6 +17,9 @@ const ERRORS = {
   request_conflict:[409,'This reference is already in use. Please start a new request.'],
   attachment_capacity:[503,'Attachment storage is temporarily full. Please submit without the attachment.'],
   invalid_file:[400,'The attachment is not supported.'],
+  ineligible_founder:[409,'Choose an existing Neon user who is awaiting first-time founder setup.'],
+  recent_issue:[409,'A password was just issued. Wait one minute before issuing another.'],
+  invalid_initial:[403,'Use the temporary password issued by the workspace owner, or ask for a new one.'],
   forbidden:[403,'You do not have administrative access.'],
   not_found:[404,'Record not found.'],
   stale:[409,'The record has changed. Refresh and try again.'],
@@ -188,10 +191,12 @@ export function makeHandler({db=database,getActor=actor}={}){
       if(!cookie||!user?.emailVerified||!UUID.test(user.id)) throw new InputError('Email verification required.',403);
       const access=await db('SELECT booking.founder_access($1::uuid)::text',[user.id]);
       if(access.state!=='change_password') throw new InputError('Founder onboarding is unavailable.',403);
+      const proof=hash(currentPassword);
+      if(!await db('SELECT booking.matches_initial_password($1::uuid,$2)::text',[user.id,proof])) return output(origin,{error:'invalid_initial'});
       const changed=await post('/change-password',{currentPassword,newPassword,revokeOtherSessions:true},cookie);
       if(!changed.ok) throw new InputError('Password change failed.');
       await post('/sign-out',{},cookie);
-      return output(origin,await db('SELECT booking.finish_initial_password($1::uuid)::text',[user.id]));
+      return output(origin,await db('SELECT booking.complete_issued_password($1::uuid,$2)::text',[user.id,proof]));
     }
     if(request.method==='POST' && path==='/meeting-mail'){
       const invocation=request.headers.get('x-neon-trigger-invocation-id');
@@ -221,7 +226,18 @@ export function makeHandler({db=database,getActor=actor}={}){
     if(path.startsWith('/admin/')){
       const id=await getActor(request);
       if(request.method==='GET' && path==='/admin/access'){
-        return output(origin,await db('SELECT booking.founder_access($1::uuid)::text',[id]));
+        return output(origin,await db("SELECT (booking.founder_access($1::uuid) || jsonb_build_object('canIssue',booking.can_issue_password($1::uuid)))::text",[id]));
+      }
+      if(request.method==='POST' && path==='/admin/initial-password'){
+        if(!ORIGINS.has(origin)) throw new InputError('Origin required.',403);
+        let data;
+        try { data=JSON.parse((await boundedBody(request,2048)).toString()); } catch { throw new InputError('Invalid request.'); }
+        const email=data?.email;
+        if(typeof email!=='string'||email.length>254||!email.includes('@')) throw new InputError('Enter the email you registered in Neon.');
+        const temporaryPassword=randomBytes(24).toString('base64url');
+        const target=await db('SELECT booking.issue_initial_password($1::uuid,$2,$3)::text',[id,email,hash(temporaryPassword)]);
+        if(!UUID.test(target?.userId||'')) return output(origin,target);
+        return response(origin,{userId:target.userId,temporaryPassword});
       }
       if(request.method==='GET' && path==='/admin/tracker'){
         const params=new URL(request.url).searchParams;
