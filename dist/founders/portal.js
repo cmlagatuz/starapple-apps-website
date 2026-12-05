@@ -5,7 +5,7 @@ const client=createAuthClient(auth);
 const api=new URL('.',window.STARAPPLE_CONFIG.apiEndpoint).href;
 const el=id=>document.getElementById(id);
 const form=document.querySelector('form');
-let mode, page=0, pendingLogin;
+let mode, page=0, pendingLogin, verificationLogin;
 async function call(url,body,headers={}) {
   if(url.startsWith(auth+'/')){
     const routes={
@@ -27,7 +27,7 @@ async function call(url,body,headers={}) {
   }
   const response=await fetch(url,{method:body?'POST':'GET',cache:'no-store',headers:{...headers,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
   const result=await response.json();
-  if(!response.ok){const error=new Error(result.error || 'The founder service is unavailable.');error.status=response.status;throw error;}
+  if(!response.ok){const error=new Error(result.error || 'The founder service is unavailable.');error.status=response.status;error.code=result.code;throw error;}
   return result;
 }
 function button(label,fn,parent=el('actions')){
@@ -35,11 +35,16 @@ function button(label,fn,parent=el('actions')){
   b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){el('message').textContent=e.message;}finally{b.disabled=false;}};parent.append(b);
 }
 const titles={login:'Log in to StarApple Apps',change:'Change your temporary password',reset:'Reset your password',code:'Reset password',verify:'Verify your email',dashboard:'Request tracker'};
-let trackerKind='meeting',listRevision=0;
+let trackerKind='meeting',listRevision=0,canIssuePassword=false;
 function show(next){
-  if(next!=='dashboard'){listRevision++;trackerKind='meeting';page=0;}
+  const issuance=el('founder-issuance');
+  issuance.open=false;
+  issuance.hidden=next!=='dashboard'||!canIssuePassword;
+  clearIssuedPassword();
+  if(next!=='dashboard'){canIssuePassword=false;listRevision++;trackerKind='meeting';page=0;}
   document.getElementById('founder-profile')?.remove();
   if(next!=='change') pendingLogin=undefined;
+  if(next!=='verify') verificationLogin=undefined;
   el('emailLabel').hidden=el('email').hidden=el('email').disabled=next==='change';
   document.body.dataset.mode=next;
   el('social').hidden=next!=='login';el('forgot').hidden=next!=='login';
@@ -85,6 +90,42 @@ async function dashboard(){
     error:message=>{el('message').textContent=message;}
   });
 }
+function clearIssuedPassword(){
+  el('issuance-secret').value='';
+  el('issuance-result').hidden=true;
+  el('issuance-message').textContent='';
+}
+el('founder-issuance').addEventListener('toggle',()=>{
+  if(!el('founder-issuance').open) clearIssuedPassword();
+});
+el('issuance-form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const email=el('issuance-email').value.trim();
+  const submit=el('issue-password');
+  if(submit.disabled || mode!=='dashboard' || !canIssuePassword)return;
+  clearIssuedPassword();
+  submit.disabled=true;
+  const emailInput=el('issuance-email');
+  emailInput.readOnly=true;
+  try{
+    const issued=await admin('initial-password',{email});
+    const result=await client.admin.setUserPassword({userId:issued.userId,newPassword:issued.temporaryPassword});
+    if(result.error || !result.data?.status)throw new Error('Neon could not set the temporary password. Check your admin session and retry in one minute.');
+    if(mode==='dashboard' && canIssuePassword && el('founder-issuance').open){
+      el('issuance-secret').value=issued.temporaryPassword;
+      el('issuance-result').hidden=false;
+      el('issuance-message').textContent='Temporary password issued for '+email+'. Share it privately within 24 hours.';
+    }
+  }catch(error){
+    if(mode==='dashboard') el('issuance-message').textContent=error.message;
+  }finally{submit.disabled=false;emailInput.readOnly=false;}
+});
+el('issuance-email').addEventListener('input',clearIssuedPassword);
+el('issuance-copy').onclick=async()=>{
+  const field=el('issuance-secret');
+  try{await navigator.clipboard.writeText(field.value);el('issuance-message').textContent='Temporary password copied.';}
+  catch{field.select();el('issuance-message').textContent='Press Copy to copy the selected temporary password.';}
+};
 for (const control of document.querySelectorAll('#providers [data-provider]')) {
   control.addEventListener('click', async () => {
     control.disabled = true;
@@ -140,6 +181,7 @@ for(const id of ['next','confirm'])el(id).addEventListener('input',validateConfi
 async function enterPortal(credentials){
   try {
     const access=await admin('access');
+    canIssuePassword=access.canIssue===true;
     if(access.state==='ready'){page=0;await dashboard();return;}
     if(access.state==='change_password' && credentials){
       pendingLogin=credentials;show('change');el('next').focus();return;
@@ -158,7 +200,7 @@ form.onsubmit=async event=>{
       try { await call(auth+'/sign-in/email',{email,password}); }
       catch(error){
         if(error.code!=='EMAIL_NOT_VERIFIED') throw error;
-        show('verify');el('email').value=email;
+        show('verify');verificationLogin={email,password};el('email').value=email;
         el('message').textContent='Your email is not yet verified.';
         await call(auth+'/email-otp/send-verification-otp',{email,type:'email-verification'});
         el('message').textContent='Your email is not yet verified. Enter the code sent to your inbox.';
@@ -171,8 +213,16 @@ form.onsubmit=async event=>{
       await call(auth+'/sign-out',{}).catch(()=>{});show('login');el('message').textContent='Sign in with your new password.';}
     else if(mode==='reset'){await call(auth+'/email-otp/request-password-reset',{email});show('code');el('email').value=email;el('message').textContent='Check your inbox for a reset code.';}
     else if(mode==='code'){if(el('next').value!==el('confirm').value) throw new Error('The passwords must match.');await call(auth+'/email-otp/reset-password',{email,otp,password:el('next').value});show('login');el('email').value=email;el('message').textContent='Your password was saved. Sign in with it.';}
-    else if(mode==='verify'){await call(auth+'/email-otp/verify-email',{email,otp});show('login');}
-  }catch(e){el('message').textContent=e.status===403?'Access requires a verified founder account and a changed temporary password.':e.message;}
+    else if(mode==='verify'){
+      await call(auth+'/email-otp/verify-email',{email,otp});
+      const credentials=verificationLogin;
+      show('login');
+      if(credentials && credentials.email===email){
+        await call(auth+'/sign-in/email',credentials);
+        await enterPortal(credentials);
+      }else el('message').textContent='Email verified. Sign in with your password.';
+    }
+  }catch(e){el('message').textContent=e.code==='invalid_initial'?e.message:e.status===403?'Access requires a verified founder account and a changed temporary password.':e.message;}
   finally{el('submit').disabled=false;}
 };
 async function restorePortal(){

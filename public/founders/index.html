@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>Founder access · StarApple Apps</title><link rel="icon" href="/founders/starapple-apps.png">
-<link rel="stylesheet" href="/founders/portal.css?v=founder-session">
+<link rel="stylesheet" href="/founders/portal.css?v=owner-issuance">
 </head>
 <body>
 <aside aria-label="StarApple Apps LLC"><div><img src="/founders/starapple-apps.png" width="72" height="72" alt=""><p>StarApple Apps LLC<br>Founder workspace</p></div></aside>
@@ -29,6 +29,20 @@
 <label id="codeLabel" hidden>Email code<input id="code" inputmode="numeric" autocomplete="one-time-code"></label>
 <button id="submit">Log in</button>
 </form>
+<details id="founder-issuance" hidden>
+<summary>Issue temporary password</summary>
+<form id="issuance-form">
+<label for="issuance-email">Co-founder’s Neon email</label>
+<input id="issuance-email" type="email" autocomplete="off" required maxlength="254">
+<button id="issue-password" type="submit">Generate temporary password</button>
+</form>
+<p id="issuance-message" role="status"></p>
+<div id="issuance-result" hidden>
+<label for="issuance-secret">Temporary password</label>
+<input id="issuance-secret" readonly autocomplete="off" spellcheck="false">
+<button id="issuance-copy" type="button">Copy password</button>
+</div>
+</details>
 <nav id="actions"></nav><p role="status" id="message"></p><section id="items"></section>
-</div></main><script src="/site-config.js"></script><script type="module" src="/founders/portal.js?v=founder-session"></script>
+</div></main><script src="/site-config.js"></script><script type="module" src="/founders/portal.js?v=owner-issuance"></script>
 </body></html>

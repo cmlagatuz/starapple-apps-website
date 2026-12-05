@@ -49,3 +49,9 @@ body[data-mode=dashboard] #actions button,.queue-pager button{padding:7px 13px;t
 
 /* Edge supplies a second reveal button while a password field has focus. */
 .password input::-ms-reveal{display:none}
+
+#founder-issuance{margin-top:18px;max-width:34rem}
+#founder-issuance summary{cursor:pointer;color:#d7bbed}
+#founder-issuance form{margin-top:12px}
+#issuance-message:empty{display:none}
+#issuance-secret{font-family:ui-monospace,monospace}
