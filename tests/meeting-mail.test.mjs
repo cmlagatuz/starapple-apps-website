@@ -10,6 +10,7 @@ test('receipt and confirmation use the exact request reference and a distinct de
   const jobs = [{ ...common, event:'received' }, { ...common, event:'confirmed', link }];
   const messages = [], finished = [];
   const db = async (sql, params) => {
+    if (sql.includes('claim_quotation_mail')) return {};
     if (sql.includes('claim_mail')) return jobs.shift() || {};
     finished.push(params);
   };
@@ -20,6 +21,7 @@ test('receipt and confirmation use the exact request reference and a distinct de
   await deliverMeetingMail(db, provider);
   assert.deepEqual(finished, [['test-id','received'], ['test-id','confirmed']]);
   for (const message of messages) {
+    assert.equal(message.reply_to, 'info@starappleapps.com');
     assert.equal(message.subject, common.reference);
     assert.deepEqual(message.to, [common.recipient]);
     assert.equal(message.from, 'StarApple Apps LLC <noreply@example.invalid>');
@@ -40,4 +42,26 @@ test('founder confirmation requires a Zoom or Google Meet joining URL', () => {
   for (const url of ['', 'http://zoom.us/j/123456789','https://meet.google.com.example.org/abc-defg-hij']) {
     assert.throws(() => meetingLink(url));
   }
+});
+
+test('a quotation goes to the company inbox and replies go to the requester', async () => {
+  process.env.BOOKING_MAIL_FROM = 'noreply@example.invalid';
+  process.env.RESEND_API_KEY = 'test-only';
+  let finished = false;
+  const db = async (sql) => {
+    if (sql.includes('claim_mail') || finished) return {};
+    if (sql.includes('claim_quotation_mail')) return {
+      id: 'quote-id', reference: 'SAP-EXAMPLE', event: 'quotation', recipient: 'client@example.invalid'
+    };
+    assert.ok(sql.includes('finish_quotation_mail'));
+    finished = true;
+  };
+  await deliverMeetingMail(db, async (_, req) => {
+    const message = JSON.parse(req.body);
+    assert.deepEqual(message.to, ['info@starappleapps.com']);
+    assert.equal(message.reply_to, 'client@example.invalid');
+    assert.match(message.text, /SAP-EXAMPLE/);
+    return {ok:true};
+  });
+  assert.ok(finished);
 });
