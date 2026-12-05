@@ -1,6 +1,10 @@
 import { createHash, createHmac, createPublicKey, randomBytes, timingSafeEqual, verify } from 'node:crypto';
 
-const ORIGINS = new Set(['https://starappleapps.web.app','https://starappleapps.firebaseapp.com']);
+const ORIGINS = new Set([
+  'https://starappleapps.com',
+  'https://starappleapps.web.app',
+  'https://starappleapps.firebaseapp.com',
+]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLOTS = new Set(['09:00','11:00','14:00','16:00']);
 const SERVICES = new Set(['Custom App Development','Web Platforms','IT Consulting','Cloud Infrastructure','AI & Business Automation','Mobile Applications','Something else / Not sure yet','Discovery consultation']);
