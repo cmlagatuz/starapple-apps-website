@@ -23,11 +23,16 @@ test('receipt and confirmation use the exact request reference and a distinct de
   for (const message of messages) {
     assert.equal(message.reply_to, 'info@starappleapps.com');
     assert.equal(message.subject, common.reference);
+    assert.match(message.html, /https:\/\/starappleapps\.com\/founders\/starapple-apps\.png/);
+    assert.ok(message.html.includes('Philippine time (UTC+8)'));
+    assert.ok(message.html.includes(common.reference));
     assert.deepEqual(message.to, [common.recipient]);
     assert.equal(message.from, 'StarApple Apps LLC <noreply@example.invalid>');
   }
   assert.match(messages[0].text, /received your appointment request/);
   assert.ok(messages[1].text.includes(link));
+  assert.ok(messages[1].html.includes('href="'+link+'"'));
+  assert.ok(!messages[0].html.includes('Join meeting'));
   assert.notEqual(messages[0].key, messages[1].key);
   await assert.rejects(deliverMeetingMail(async sql => {
     assert.ok(sql.includes('claim_mail'));
@@ -61,6 +66,7 @@ test('a quotation goes to the company inbox and replies go to the requester', as
     assert.deepEqual(message.to, ['info@starappleapps.com']);
     assert.equal(message.reply_to, 'client@example.invalid');
     assert.match(message.text, /SAP-EXAMPLE/);
+    assert.ok(message.html.includes('Review quotation request'));
     return {ok:true};
   });
   assert.ok(finished);
