@@ -145,19 +145,39 @@ export function meetingLink(value){
   if(url.protocol!=='https:'||url.username||url.password||url.port||(!meet&&!zoom)||url.href.length>2048)throw new InputError('Enter a Zoom or Google Meet joining link.');
   return url.href;
 }
+const contactMailbox = 'info@starappleapps.com';
+
 export async function deliverMeetingMail(db,send=fetch,target=null){
   const from=process.env.BOOKING_MAIL_FROM,key=process.env.RESEND_API_KEY;
   if(!key||!/^no-?reply@[a-z0-9.-]+$/i.test(from||''))return {configured:false};
   for(let i=0;i<(target?2:10);i++){
-    const job=await db('SELECT booking.claim_mail($1::text)::text',[target]);
+    let job=await db('SELECT booking.claim_mail($1::text)::text',[target]);
+    if(!job.id)job=await db('SELECT booking.claim_quotation_mail($1::text)::text',[target]);
     if(!job.id)break;
-    const when=job.day+' at '+job.time+' (Philippine time)';
-    const body=job.event==='received'
-      ? 'We received your appointment request for '+when+'. Your time is reserved while our founders review it. We will email you when it is confirmed.'
-      : 'Your appointment for '+when+' is confirmed. Join the meeting here: '+job.link;
-    const res=await send('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':'meeting/'+job.id+'/'+job.event},body:JSON.stringify({from:'StarApple Apps LLC <'+from+'>',to:[job.recipient],subject:job.reference,text:body+'\n\nRequest reference: '+job.reference+'\nStarApple Apps LLC'})});
+    const quotation = job.event === 'quotation';
+    const message = {
+      from: 'StarApple Apps LLC <'+from+'>',
+      to: [quotation ? contactMailbox : job.recipient],
+      reply_to: quotation ? job.recipient : contactMailbox,
+      subject: job.reference
+    };
+    if (quotation) {
+      message.text = 'A new quotation request has been submitted. Review the request and any attachment in the founder workspace: https://starappleapps.com/founders';
+    } else {
+      const when = job.day+' at '+job.time+' (Philippine time)';
+      message.text = job.event === 'received'
+        ? 'We received your appointment request for '+when+'. Your time is reserved while our founders review it. We will email you when it is confirmed.'
+        : 'Your appointment for '+when+' is confirmed. Join the meeting here: '+job.link;
+    }
+    message.text += '\n\nRequest reference: '+job.reference+'\nStarApple Apps LLC';
+    const res=await send('https://api.resend.com/emails',{
+      method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),
+      headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':'meeting/'+job.id+'/'+job.event},
+      body:JSON.stringify(message)
+    });
     if(!res.ok)throw Error('Email delivery pending');
-    await db('SELECT booking.finish_mail($1::uuid,$2::text)::text',[job.id,job.event]);
+    if (quotation) await db('SELECT booking.finish_quotation_mail($1::uuid)::text',[job.id]);
+    else await db('SELECT booking.finish_mail($1::uuid,$2::text)::text',[job.id,job.event]);
   }
   return {configured:true};
 }
@@ -220,7 +240,7 @@ export function makeHandler({db=database,getActor=actor}={}){
       if(!ORIGINS.has(origin))throw new InputError('Origin required.',403);
       const {requestId,payloadHash,payload,file}=await parseInquiry(request);
       const result=await db('SELECT booking.submit($1::uuid,$2::text,$3::jsonb,$4::text)::text',[requestId,payloadHash,JSON.stringify(payload),file]);
-      if(payload.kind==='meeting' && result.reference)await tryMeetingMail(db,result.reference);
+      if(result.reference)await tryMeetingMail(db,result.reference);
       return output(origin,result,201);
     }
     if(path.startsWith('/admin/')){
