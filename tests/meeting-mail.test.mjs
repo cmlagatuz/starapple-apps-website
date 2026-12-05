@@ -71,3 +71,26 @@ test('a quotation goes to the company inbox and replies go to the requester', as
   });
   assert.ok(finished);
 });
+
+
+test('company email layout is shared and safely renders correspondence and event-specific content', async () => {
+  const {renderCorrespondence, renderNotification} = await import('../backend/email.mjs');
+  const meeting = {day:'2026-12-10',time:'09:00',reference:'SAP-1234567890'};
+  const messages = [
+    renderCorrespondence('Q&A','<sample>'),
+    renderNotification({...meeting,event:'received'}),
+    renderNotification({...meeting,event:'confirmed',link:'https://meet.google.com/abc-defg-hij'}),
+    renderNotification({...meeting,event:'quotation'})
+  ];
+  for (const {html,text} of messages) {
+    assert.equal(html.match(/founders\/starapple-apps\.png/g).length, 2);
+    assert.ok(html.includes('href="mailto:info@starappleapps.com"'));
+    for (const value of ['PROUDLY ROOTED IN THE PHILIPPINES','/#privacy','/#terms','CRAFTED WITH PURPOSE']) {
+      assert.ok(html.includes(value));
+      assert.ok(text.includes(value));
+    }
+  }
+  assert.match(messages[0].html,/Q&amp;A/);
+  assert.match(messages[0].html,/&lt;sample&gt;/);
+  assert.ok(messages[3].text.includes('Reply to contact the requester.'));
+});
