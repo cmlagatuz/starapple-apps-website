@@ -46,3 +46,6 @@ body[data-mode=dashboard] #actions button,.queue-pager button{padding:7px 13px;t
 @media(max-width:640px){body[data-mode=dashboard] #actions{position:static;margin-top:10px}.tracker-switch{margin:22px 0}.request-facts{grid-template-columns:1fr 1fr}.tracker-fact:first-child{grid-column:1/-1}.request-badge{white-space:nowrap}.request-head{gap:8px}}
 
 .request-actions .meeting-link{flex:1 1 225px;width:auto;margin:0;min-width:0}
+
+/* Edge supplies a second reveal button while a password field has focus. */
+.password input::-ms-reveal{display:none}
