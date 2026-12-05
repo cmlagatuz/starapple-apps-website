@@ -9,9 +9,23 @@
 #confirm[aria-invalid=true]{border-color:#ff8799}
 
 /* Founder request workspace */
-body[data-mode=dashboard]{display:block;background:#101015}
-body[data-mode=dashboard] aside,body[data-mode=dashboard] .mobile-emblem{display:none}
-body[data-mode=dashboard] main{display:block;max-width:1120px;margin:auto;padding:78px clamp(18px,5vw,64px) 64px}
+body[data-mode=dashboard]{background:#101015}
+body[data-mode=dashboard] .mobile-emblem{display:none}
+body[data-mode=dashboard] main{
+  display:block;
+  width:100%;
+  max-width:1120px;
+  margin:0 auto;
+  padding:78px clamp(18px,5vw,64px) 64px;
+}
+@media(min-width:701px){
+  body[data-mode=dashboard] aside{
+    position:sticky;
+    top:0;
+    align-self:start;
+    height:100svh;
+  }
+}
 body[data-mode=dashboard] .panel{width:100%;position:relative}
 body[data-mode=dashboard] .home{left:clamp(18px,5vw,64px);top:25px;color:#cec9d8}
 body[data-mode=dashboard] h1{text-align:left;font-size:clamp(32px,4vw,46px);letter-spacing:-.05em;margin-bottom:8px}
