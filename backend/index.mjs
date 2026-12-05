@@ -1,3 +1,4 @@
+import { renderNotification } from './email.mjs';
 import { createHash, createHmac, createPublicKey, randomBytes, timingSafeEqual, verify } from 'node:crypto';
 
 const ORIGINS = new Set([
@@ -159,17 +160,9 @@ export async function deliverMeetingMail(db,send=fetch,target=null){
       from: 'StarApple Apps LLC <'+from+'>',
       to: [quotation ? contactMailbox : job.recipient],
       reply_to: quotation ? job.recipient : contactMailbox,
-      subject: job.reference
+      subject: job.reference,
+      ...renderNotification(job)
     };
-    if (quotation) {
-      message.text = 'A new quotation request has been submitted. Review the request and any attachment in the founder workspace: https://starappleapps.com/founders';
-    } else {
-      const when = job.day+' at '+job.time+' (Philippine time)';
-      message.text = job.event === 'received'
-        ? 'We received your appointment request for '+when+'. Your time is reserved while our founders review it. We will email you when it is confirmed.'
-        : 'Your appointment for '+when+' is confirmed. Join the meeting here: '+job.link;
-    }
-    message.text += '\n\nRequest reference: '+job.reference+'\nStarApple Apps LLC';
     const res=await send('https://api.resend.com/emails',{
       method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),
       headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':'meeting/'+job.id+'/'+job.event},
