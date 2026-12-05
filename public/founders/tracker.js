@@ -1,3 +1,4 @@
+import { drawCalendar } from './calendar-view.js';
 const statusLabels={requested:'Requested',confirmed:'Confirmed',completed:'Completed',declined:'Declined',reviewing:'In review',proposal:'Proposal',accepted:'Accepted'};
 const transitions={
   meeting:{requested:[['confirmed','Confirm appointment'],['declined','Decline']],confirmed:[['completed','Mark completed'],['declined','Decline']]},
@@ -16,7 +17,7 @@ function fact(label,value){
   block.append(node('dt','',label),node('dd','',value||'Not provided'));
   return block;
 }
-export function renderTracker(host,data,kind,offset,actions){
+export function renderTracker(host,data,kind,offset,actions,calendarState){
   function control(text,action,className=''){
     const btn=node('button',className,text);
     btn.type='button';
@@ -31,12 +32,10 @@ export function renderTracker(host,data,kind,offset,actions){
     const tab=control(label,()=>actions.navigate(key,0));
     tab.setAttribute('aria-pressed',String(kind===key));tab.append(node('span','tracker-count',count));tabs.append(tab);
   }
-  host.replaceChildren(tabs);
+  const refresh=control('Refresh',()=>actions.navigate(kind,offset));
+  refresh.className='refresh-calendar';tabs.append(refresh);host.replaceChildren(tabs);
   const meetings=kind==='meeting',total=meetings?data.meetings:data.quotes;
-  const header=node('div','queue-heading');
-  header.append(node('h2','',meetings?'Appointment requests':'Quotation requests'),node('small','','Newest first'));host.append(header);
-  if(!data.items.length)host.append(node('p','tracker-empty',meetings?'No appointment requests yet.':'No quotation requests yet.'));
-  for(const row of data.items){
+  function cardFor(row){
     const card=node('article','request-card');
     const head=node('div','request-head'),identity=node('div','request-identity');
     identity.append(node('small','request-ref',row.reference),node('h3','',row.name));
@@ -61,12 +60,27 @@ export function renderTracker(host,data,kind,offset,actions){
     if(row.brief)more.append(fact('Client notes',row.brief));
     details.append(more);card.append(details);
     const bar=node('div','request-actions');
-    for(const [next,label] of transitions[kind][row.status]||[]){
+    if(meetings && row.cal_operation){
+      const uid=node('input','meeting-link');
+      uid.placeholder='Booking UID from Cal.com';uid.setAttribute('aria-label',uid.placeholder);
+      if(!row.cal_booked)bar.append(uid);
+      bar.append(control('Sync booking',()=>actions.appointment(row,'sync',uid.value.trim()),'primary-action'));
+      if(row.cal_operation==='creating' && row.cal_booked)bar.append(control('Cancel and decline',()=>actions.appointment(row,'cancel')));
+    }else for(const [next,label] of transitions[kind][row.status]||[]){
       if(next==='confirmed'){
-        const link=node('input','meeting-link');link.type='url';link.required=true;
-        link.placeholder='Paste Zoom or Google Meet link';link.setAttribute('aria-label',link.placeholder);
-        bar.append(link,control(label,()=>{if(link.reportValidity())return actions.transition(row,next,link.value.trim());},'primary-action'));
+        bar.append(control('Confirm & send Google Meet',()=>actions.appointment(row,'schedule'),'primary-action'));
+        const manual=node('details','manual-link'),link=node('input','meeting-link');
+        manual.append(node('summary','','Use an existing meeting link'));link.type='url';link.required=true;
+        link.placeholder='Zoom or Google Meet URL';link.setAttribute('aria-label',link.placeholder);
+        manual.append(link,control('Confirm & send link',()=>{if(link.reportValidity())return actions.transition(row,next,link.value.trim());}));
+        bar.append(manual);
+      }else if(next==='declined' && row.cal_booked){
+        bar.append(control('Cancel and decline',()=>actions.appointment(row,'cancel')));
       }else bar.append(control(label,()=>actions.transition(row,next),next==='declined'?'quiet-action':'primary-action'));
+    }
+    if(meetings && row.status==='declined')bar.append(control('Delete appointment',()=>actions.appointment(row,'delete'),'quiet-action'));
+    if(meetings && row.meeting_url && row.status==='confirmed'){
+      const join=node('a','compose','Join meeting');join.href=row.meeting_url;join.target='_blank';join.rel='noopener noreferrer';bar.append(join);
     }
     if(!meetings){
       const compose=node('a','compose','Compose email');
@@ -75,8 +89,16 @@ export function renderTracker(host,data,kind,offset,actions){
       if(!row.email_reply_logged_at)bar.append(control('Log email already sent',()=>actions.logReply(row)));
     }
     if(bar.childElementCount)card.append(bar);
-    host.append(card);
+    return card;
   }
+  if(meetings){
+    drawCalendar(host,data.items,calendarState,actions,node,control,cardFor);
+    return;
+  }
+  const header=node('div','queue-heading');
+  header.append(node('h2','','Quotation requests'),node('small','','Newest first'));host.append(header);
+  if(!data.items.length)host.append(node('p','tracker-empty','No quotation requests yet.'));
+  for(const row of data.items)host.append(cardFor(row));
   if(total>20){
     const pager=node('nav','queue-pager');pager.setAttribute('aria-label','Request pages');
     if(offset)pager.append(control('Previous',()=>actions.navigate(kind,Math.max(0,offset-20))));

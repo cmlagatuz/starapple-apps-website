@@ -31,7 +31,7 @@ export function initCalendar() {
       occupied=data;retry.hidden=true;
       if((occupied[selectedDate]||[]).includes(selectedTime))selectedTime='';
       if((occupied[selectedDate]||[]).length===slots.length)selectedDate='';
-      status.textContent='Greyed-out times are already reserved. Times shown in Philippine time.';
+      status.textContent='Greyed-out times are unavailable. Times shown in Philippine time.';
     }catch{
       if(request!==revision)return;
       occupied=null;selectedTime='';retry.hidden=false;status.textContent='Availability could not be loaded.';
@@ -53,8 +53,8 @@ export function initCalendar() {
       button.disabled = dt <= today || dt > last || dayOfWeek === 0 || dayOfWeek === 6;
       const full=(occupied?.[iso]||[]).length===slots.length;
       if(full){
-        const label=document.createElement('small');label.textContent='Fully booked';button.append(label);
-        button.setAttribute('aria-label',button.getAttribute('aria-label')+', fully booked');
+        const label=document.createElement('small');label.textContent='Unavailable';button.append(label);
+        button.setAttribute('aria-label',button.getAttribute('aria-label')+', unavailable');
       }
       button.disabled ||= full || !occupied;
       button.classList.toggle('is-selected', iso === selectedDate);
