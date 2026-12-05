@@ -46,6 +46,8 @@ function show(next){
   if(next!=='change') pendingLogin=undefined;
   if(next!=='verify') verificationLogin=undefined;
   el('emailLabel').hidden=el('email').hidden=el('email').disabled=next==='change';
+  el('email').readOnly=next==='verify';
+  el('resend-code').hidden=next!=='verify';
   document.body.dataset.mode=next;
   el('social').hidden=next!=='login';el('forgot').hidden=next!=='login';
   for(const control of eyes) setVisible(control,false);
@@ -193,17 +195,42 @@ async function enterPortal(credentials){
     throw error;
   }
 }
+async function sendVerificationCode(){
+  const {email}=verificationLogin;
+  el('message').textContent='Sending your verification code…';
+  try{
+    await call(auth+'/email-otp/send-verification-otp',{email,type:'email-verification'});
+    el('message').textContent='Enter the code sent to '+email+' to continue.';
+  }catch(error){
+    el('message').textContent=error.status===429
+      ? 'Please wait a minute before requesting another code.'
+      : 'We could not send the verification code. Select Resend code to try again.';
+  }
+}
+function lockForm(locked){
+  form.inert=locked;
+  el('actions').inert=locked;
+  el('submit').disabled=locked;
+}
+el('resend-code').onclick=async()=>{
+  if(mode!=='verify' || form.inert)return;
+  lockForm(true);
+  try{await sendVerificationCode();}finally{lockForm(false);el('code').focus();}
+};
 form.onsubmit=async event=>{
-  event.preventDefault();el('submit').disabled=true;const email=el('email').value.trim(),password=el('password').value,otp=el('code').value;
+  event.preventDefault();
+  if(form.inert)return;
+  lockForm(true);
+  const email=el('email').value.trim(),password=el('password').value,otp=el('code').value;
   try{
     if(mode==='login'){
       try { await call(auth+'/sign-in/email',{email,password}); }
       catch(error){
-        if(error.code!=='EMAIL_NOT_VERIFIED') throw error;
-        show('verify');verificationLogin={email,password};el('email').value=email;
-        el('message').textContent='Your email is not yet verified.';
-        await call(auth+'/email-otp/send-verification-otp',{email,type:'email-verification'});
-        el('message').textContent='Your email is not yet verified. Enter the code sent to your inbox.';
+        if(!['email_not_confirmed','EMAIL_NOT_VERIFIED'].includes(error.code)) throw error;
+        show('verify');
+        verificationLogin={email,password};
+        el('email').value=email;
+        await sendVerificationCode();
         return;
       }
       await enterPortal({email,password});
@@ -214,16 +241,19 @@ form.onsubmit=async event=>{
     else if(mode==='reset'){await call(auth+'/email-otp/request-password-reset',{email});show('code');el('email').value=email;el('message').textContent='Check your inbox for a reset code.';}
     else if(mode==='code'){if(el('next').value!==el('confirm').value) throw new Error('The passwords must match.');await call(auth+'/email-otp/reset-password',{email,otp,password:el('next').value});show('login');el('email').value=email;el('message').textContent='Your password was saved. Sign in with it.';}
     else if(mode==='verify'){
-      await call(auth+'/email-otp/verify-email',{email,otp});
       const credentials=verificationLogin;
+      await call(auth+'/email-otp/verify-email',{email:credentials.email,otp:otp.trim()});
       show('login');
-      if(credentials && credentials.email===email){
-        await call(auth+'/sign-in/email',credentials);
-        await enterPortal(credentials);
-      }else el('message').textContent='Email verified. Sign in with your password.';
+      el('email').value=credentials.email;
+      await call(auth+'/sign-in/email',credentials);
+      await enterPortal(credentials);
     }
   }catch(e){el('message').textContent=e.code==='invalid_initial'?e.message:e.status===403?'Access requires a verified founder account and a changed temporary password.':e.message;}
-  finally{el('submit').disabled=false;}
+  finally{
+    lockForm(false);
+    if(mode==='verify')el('code').focus();
+    if(mode==='change')el('next').focus();
+  }
 };
 async function restorePortal(){
   const callback = new URLSearchParams(location.search).get('return');
