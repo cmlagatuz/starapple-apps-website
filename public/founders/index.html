@@ -28,6 +28,7 @@
 <div id="confirmation" hidden><label for="confirm">Retype new password</label><div class="password"><input id="confirm" type="password" placeholder="Retype new password" autocomplete="new-password" aria-describedby="match-error" maxlength="128"><button type="button" class="reveal" aria-controls="confirm" aria-label="Show retyped password" aria-pressed="false"></button></div><p id="match-error" aria-live="polite"></p></div>
 <label id="codeLabel" hidden>Email code<input id="code" inputmode="numeric" autocomplete="one-time-code"></label>
 <button id="submit">Log in</button>
+<button id="resend-code" type="button" class="link" hidden>Resend code</button>
 </form>
 <details id="founder-issuance" hidden>
 <summary>Issue temporary password</summary>
@@ -44,5 +45,5 @@
 </div>
 </details>
 <nav id="actions"></nav><p role="status" id="message"></p><section id="items"></section>
-</div></main><script src="/site-config.js"></script><script type="module" src="/founders/portal.js?v=owner-issuance"></script>
+</div></main><script src="/site-config.js"></script><script type="module" src="/founders/portal.js?v=founder-verification"></script>
 </body></html>
