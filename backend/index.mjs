@@ -14,6 +14,9 @@ const BUDGETS = new Set(['','Under $5,000','$5,000–$15,000','$15,000–$50,000
 const LIMIT = 6 * 1024 * 1024;
 const ERRORS = {
   rate_limit:[429,'Too many requests. Please try again tomorrow.'],
+  site_request_limit:[429,'The site has reached its daily request limit.'],
+  meeting_request_limit:[429,'This email has reached the limit of three appointment requests in 24 hours. To change an existing booking, reply to its receipt.'],
+  quote_request_limit:[429,'This email has reached the limit of three quotation requests in 24 hours.'],
   invalid_slot:[400,'Choose a future weekday and one of the listed times.'],
   slot_taken:[409,'This slot is no longer available. Please choose a different time.'],
   request_conflict:[409,'This reference is already in use. Please start a new request.'],
@@ -40,7 +43,15 @@ function response(origin,data,status=200,extra={}){
 }
 function output(origin,data,status=200){
   if(!data || typeof data!=='object')throw Error('Unexpected database response');
-  if(data.error){const [code,message]=ERRORS[data.error]||[503,'The service is temporarily unavailable.'];return response(origin,{error:message,code:data.error},code,code===429?{'Retry-After':'86400'}:{});}
+  if(data.error){
+    const [code,message]=ERRORS[data.error]||[503,'The service is temporarily unavailable.'];
+    if(code===429 && Number.isInteger(data.retryAfter) && data.retryAfter>0){
+      const minutes=Math.ceil(data.retryAfter/60);
+      const wait=minutes>=60 ? Math.ceil(minutes/60)+' hour'+(minutes>60?'s':'') : minutes+' minute'+(minutes===1?'':'s');
+      return response(origin,{error:message+' Try again in about '+wait+'.',code:data.error},code,{'Retry-After':String(data.retryAfter)});
+    }
+    return response(origin,{error:message,code:data.error},code);
+  }
   return response(origin,data,status);
 }
 async function boundedBody(request,limit){
