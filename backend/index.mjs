@@ -1,3 +1,4 @@
+import { scheduleWithCal, sharedAvailability } from './cal.mjs';
 import { renderNotification } from './email.mjs';
 import { createHash, createHmac, createPublicKey, randomBytes, timingSafeEqual, verify } from 'node:crypto';
 
@@ -24,6 +25,11 @@ const ERRORS = {
   forbidden:[403,'You do not have administrative access.'],
   not_found:[404,'Record not found.'],
   stale:[409,'The record has changed. Refresh and try again.'],
+  cal_rejected:[409,'Cal.com could not book this slot. Check the organizer’s availability or use a meeting link.'],
+  cal_rate:[429,'Cal.com is busy. Please try again shortly.'],
+  cal_pending:[409,'Cal.com has the booking. Select Sync booking when the Google Meet link is ready.'],
+  cal_recovery:[409,'Check the organizer’s Cal.com bookings and enter the matching booking UID to sync.'],
+  sync_required:[409,'Refresh the calendar and sync this booking before changing its status.'],
   invalid_transition:[409,'This status change is not permitted.']
 };
 
@@ -218,7 +224,7 @@ export function makeHandler({db=database,getActor=actor}={}){
       if(event.invocation_id!==invocation||event.trigger?.type!=='schedule'||event.trigger?.name!=='meeting-mail')throw new InputError('Unauthorized.',401);
       return response(origin,await deliverMeetingMail(db));
     }
-    if(request.method==='GET' && path==='/calendar')return output(origin,await db('SELECT booking.calendar_slots()::text'));
+    if(request.method==='GET' && path==='/calendar')return output(origin,await sharedAvailability(await db('SELECT booking.calendar_slots()::text')));
     if(request.method==='GET'&&path==='/health'){
       const data=await db("SELECT json_build_object('ok',true,'schema',to_regnamespace('booking') IS NOT NULL)::text");
       return response(origin,data);
@@ -252,6 +258,34 @@ export function makeHandler({db=database,getActor=actor}={}){
         if(!UUID.test(target?.userId||'')) return output(origin,target);
         return response(origin,{userId:target.userId,temporaryPassword});
       }
+      if(path==='/admin/profile' && ['GET','POST'].includes(request.method)){
+        let changes=null;
+        if(request.method==='POST'){
+          if(!ORIGINS.has(origin))throw new InputError('Origin required.',403);
+          const data=JSON.parse((await boundedBody(request,95000)).toString());
+          if(typeof data.codename!=='string'||data.codename.length>60||typeof data.position!=='string'||data.position.length>80)throw new InputError('Check the name and position lengths.');
+          changes={codename:data.codename.trim(),position:data.position.trim()};
+          if('image' in data){
+            if(data.image!==null && (typeof data.image!=='string'||data.image.length>90000||!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(data.image)))throw new InputError('Use a smaller profile photo.');
+            changes.image=data.image;
+          }
+        }
+        return output(origin,await db('SELECT booking.founder_profile($1::uuid,$2::jsonb)::text',[id,changes?JSON.stringify(changes):null]));
+      }
+      if(request.method==='GET' && path==='/admin/calendar'){
+        const month=new URL(request.url).searchParams.get('month');
+        if(!validDate(month+'-01'))throw new InputError('Choose a calendar month.');
+        return output(origin,await db('SELECT booking.founder_calendar($1::uuid,$2::date)::text',[id,month+'-01']));
+      }
+      if(request.method==='POST' && path==='/admin/appointment'){
+        if(!ORIGINS.has(origin))throw new InputError('Origin required.',403);
+        const data=JSON.parse((await boundedBody(request,1500)).toString());
+        if(!UUID.test(data.id)||!Number.isSafeInteger(data.version)||data.version<1)throw new InputError('Invalid appointment.');
+        if(data.action==='delete')return output(origin,await db("SELECT booking.calendar_action($1::uuid,$2::uuid,$3::integer,'delete')::text",[id,data.id,data.version]));
+        const result=await scheduleWithCal(db,id,data);
+        if(result.ok && result.status==='confirmed')await tryMeetingMail(db,data.id);
+        return output(origin,result);
+      }
       if(request.method==='GET' && path==='/admin/tracker'){
         const params=new URL(request.url).searchParams;
         const kind=params.get('kind'),offset=Number(params.get('offset')||0);
@@ -275,11 +309,11 @@ export function makeHandler({db=database,getActor=actor}={}){
         let payload;try{payload=JSON.parse((await boundedBody(request,4096)).toString('utf8'));}catch(e){if(e instanceof InputError)throw e;throw new InputError('Invalid JSON.');}
         if(!payload||!UUID.test(payload.id)||!Number.isInteger(payload.version)||payload.version<1||!['confirmed','declined','completed','reviewing','proposal','accepted'].includes(payload.status))throw new InputError('Invalid status request.');
         if(payload.status==='confirmed'){
-          const result=await db('SELECT booking.confirm_meeting($1::uuid,$2::uuid,$3::integer,$4::text)::text',[id,payload.id,payload.version,meetingLink(payload.meetingUrl)]);
+          const result=await db("SELECT booking.calendar_action($1::uuid,$2::uuid,$3::integer,'confirmed',$4::text)::text",[id,payload.id,payload.version,meetingLink(payload.meetingUrl)]);
           if(result.ok)await tryMeetingMail(db,payload.id);
           return output(origin,result);
         }
-        return output(origin,await db('SELECT booking.admin_transition($1::uuid,$2::uuid,$3::integer,$4::text)::text',[id,payload.id,payload.version,payload.status]));
+        return output(origin,await db('SELECT booking.calendar_action($1::uuid,$2::uuid,$3::integer,$4::text)::text',[id,payload.id,payload.version,payload.status]));
       }
       if(request.method==='GET'&&path==='/admin/attachment'){
         const ref=new URL(request.url).searchParams.get('id')||'';

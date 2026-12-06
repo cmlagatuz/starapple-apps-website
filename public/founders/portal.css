@@ -55,3 +55,24 @@ body[data-mode=dashboard] #actions button,.queue-pager button{padding:7px 13px;t
 #founder-issuance form{margin-top:12px}
 #issuance-message:empty{display:none}
 #issuance-secret{font-family:ui-monospace,monospace}
+
+body[data-mode=dashboard] .panel{width:min(100%,1140px)}
+#founder-profile{margin:8px 0 20px;color:#f1ebf4}
+.identity-line{display:flex;align-items:center;gap:12px}.identity-line strong,.identity-line small{display:block}
+.identity-line strong{font-size:18px}.identity-line small,.timezone{color:#c4b5cb}
+.avatar-mark{display:grid;place-items:center;position:relative;width:46px;height:46px;border-radius:50%;background:#45354e;color:#eedbf5;font-size:20px;overflow:hidden}
+.avatar-mark img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.identity-editor{margin:8px 0 0 58px;max-width:330px}.identity-editor summary,.manual-link summary{cursor:pointer;color:#ceb7dc;font-size:13px}
+.identity-editor form{display:block;margin-top:12px}.identity-editor input[type=checkbox]{display:inline;width:auto;height:auto;margin-right:8px}
+.calendar-layout{display:grid;grid-template-columns:minmax(280px,1fr) minmax(310px,1fr);gap:clamp(16px,3vw,36px);align-items:start}
+.month-calendar,.day-agenda{min-width:0}.month-calendar{padding:18px;background:#1a181f;border:1px solid #3d3542;border-radius:12px}
+.month-tools,.month-nav{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.month-tools h2,.day-agenda h2{font-size:20px;line-height:1.25;margin:0}.month-tools{margin-bottom:18px}
+.month-nav button{padding:5px 9px}.month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.weekday{text-align:center;color:#c1b4ca;font-size:11px;margin:0 0 6px}
+.month-grid .month-day{position:relative;display:grid;place-content:center;padding:4px;min-height:47px;background:transparent;border:1px solid transparent;font-size:14px;border-radius:7px}
+.month-day.has-bookings{background:#302438}.month-day[aria-current=date]{text-decoration:underline}.month-grid .month-day[aria-pressed=true]{background:#d7bbed;color:#211729}
+.month-day .day-count{font-size:10px;line-height:12px}.day-agenda h2{margin-top:4px}.day-agenda .request-facts{grid-template-columns:1fr 1fr}
+.appointment-select{margin-top:12px;width:100%;padding:9px;background:#26212b;color:white;border:1px solid #51455c;border-radius:6px}
+.request-actions .manual-link{order:3;width:100%;margin:4px 0}.manual-link input{margin:8px 0}
+@media(max-width:1120px){.calendar-layout{grid-template-columns:1fr}.month-calendar{padding:12px}.month-grid .month-day{min-height:38px}}

@@ -1,4 +1,6 @@
-import { renderTracker } from './tracker.js';
+import { renderTracker } from './tracker.js?v=calendar1';
+import { manilaToday } from './calendar-view.js';
+import { renderIdentity } from './profile.js';
 import { createAuthClient } from '/assets/founder-auth.js';
 const auth='https://ep-solitary-block-bhb0oebn.neonauth.c-10.eu-central-1.aws.neon.tech/starapple/auth';
 const client=createAuthClient(auth);
@@ -41,7 +43,7 @@ function show(next){
   issuance.open=false;
   issuance.hidden=next!=='dashboard'||!canIssuePassword;
   clearIssuedPassword();
-  if(next!=='dashboard'){canIssuePassword=false;listRevision++;trackerKind='meeting';page=0;}
+  if(next!=='dashboard'){canIssuePassword=false;listRevision++;trackerKind='meeting';page=0;calendarState={};}
   document.getElementById('founder-profile')?.remove();
   if(next!=='change') pendingLogin=undefined;
   if(next!=='verify') verificationLogin=undefined;
@@ -64,33 +66,29 @@ async function admin(path,body){
   const session=await call(auth+'/get-session');
   const token=session?.session?.token;if(!token)throw new Error('Your sign-in session could not be restored. Please sign in again.');return call(api+'admin/'+path,body,{Authorization:'Bearer '+token});
 }
+let calendarState={};
 async function dashboard(){
   const revision=++listRevision;
-  const [result,session]=await Promise.all([admin('tracker?kind='+trackerKind+'&offset='+page),call(auth+'/get-session')]);
+  if(!calendarState.month)calendarState.month=manilaToday().slice(0,7);
+  const source=trackerKind==='meeting'?'calendar?month='+calendarState.month:'tracker?kind=rfq&offset='+page;
+  const [result,session,profile]=await Promise.all([admin(source),call(auth+'/get-session'),admin('profile')]);
   if(revision!==listRevision)return;
   show('dashboard');
-  if(session?.user){
-    const profile=document.createElement('p');
-    profile.id='founder-profile';
-    profile.textContent=session.user.name || session.user.email;
-    if(session.user.image){
-      let photo;
-      try{photo=new URL(session.user.image);}catch{}
-      if(photo?.protocol==='https:' && (photo.hostname==='avatars.githubusercontent.com' || photo.hostname.endsWith('.googleusercontent.com'))){
-        const avatar=new Image(40,40);
-        avatar.alt='';avatar.referrerPolicy='no-referrer';avatar.src=photo.href;
-        avatar.style.cssText='border-radius:50%;vertical-align:middle;margin-right:.75rem';
-        avatar.onerror=()=>avatar.remove();profile.prepend(avatar);
-      }
-    }
-    el('title').after(profile);
-  }
+  if(session?.user)el('title').before(renderIdentity(session.user,profile,async data=>{await admin('profile',data);await dashboard();}));
   renderTracker(el('items'),result,trackerKind,page,{
     navigate:async(kind,offset)=>{trackerKind=kind;page=offset;await dashboard();},
-    transition:async(row,status,meetingUrl)=>{await admin('status',{id:row.id,version:row.version,status,meetingUrl});await dashboard();},
+    month:async(month)=>{calendarState.month=month;await dashboard();},
+    appointment:async(row,action,recoveryUid)=>{
+      if(action==='delete' && !window.confirm('Delete '+row.reference+' from the shared calendar?'))return;
+      if(action==='cancel' && !window.confirm('Cancel the Cal.com invitation and decline '+row.reference+'?'))return;
+      try{await admin('appointment',{id:row.id,version:row.version,action,recoveryUid});}
+      catch(error){await dashboard();throw error;}
+      await dashboard();
+    },
+    transition:async(row,status,meetingUrl)=>{if(status==='declined' && !window.confirm('Decline '+row.reference+'?'))return;await admin('status',{id:row.id,version:row.version,status,meetingUrl});await dashboard();},
     logReply:async(row)=>{await admin('quote-reply?id='+encodeURIComponent(row.id),{});await dashboard();},
     error:message=>{el('message').textContent=message;}
-  });
+  },calendarState);
 }
 function clearIssuedPassword(){
   el('issuance-secret').value='';
