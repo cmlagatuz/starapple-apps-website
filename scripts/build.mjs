@@ -20,4 +20,8 @@ await build({
   bundle: true, format: 'esm', platform: 'browser', minify: true,
   outfile: path.join(out, 'assets/founder-auth.js')
 });
+await build({
+  entryPoints: ['systems/Workspace.jsx'], bundle: true, format: 'esm', platform: 'browser',
+  jsx: 'automatic', minify: true, outfile: path.join(out, 'assets/founder-systems.js')
+});
 console.log('Built static site to dist/');

@@ -76,3 +76,7 @@ body[data-mode=dashboard] .panel{width:min(100%,1140px)}
 .appointment-select{margin-top:12px;width:100%;padding:9px;background:#26212b;color:white;border:1px solid #51455c;border-radius:6px}
 .request-actions .manual-link{order:3;width:100%;margin:4px 0}.manual-link input{margin:8px 0}
 @media(max-width:1120px){.calendar-layout{grid-template-columns:1fr}.month-calendar{padding:12px}.month-grid .month-day{min-height:38px}}
+
+#workspace-nav{gap:8px 20px;border-bottom:1px solid #3a333f;margin:24px 0 20px}
+#workspace-nav a{padding:8px 0;color:#c9bdcf;text-decoration:none;border-bottom:2px solid transparent}
+#workspace-nav a[aria-current=page]{color:#ecd7f7;border-color:#c699da;font-weight:650}

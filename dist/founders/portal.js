@@ -38,7 +38,11 @@ function button(label,fn,parent=el('actions')){
 }
 const titles={login:'Log in to StarApple Apps',change:'Change your temporary password',reset:'Reset your password',code:'Reset password',verify:'Verify your email',dashboard:'Request tracker'};
 let trackerKind='meeting',listRevision=0,canIssuePassword=false;
+let unmountSystems, workspace;
 function show(next){
+  unmountSystems?.();
+  unmountSystems=undefined;
+  el('workspace-nav').hidden=next!=='dashboard';
   const issuance=el('founder-issuance');
   issuance.open=false;
   issuance.hidden=next!=='dashboard'||!canIssuePassword;
@@ -71,10 +75,27 @@ async function dashboard(){
   const revision=++listRevision;
   if(!calendarState.month)calendarState.month=manilaToday().slice(0,7);
   const source=trackerKind==='meeting'?'calendar?month='+calendarState.month:'tracker?kind=rfq&offset='+page;
-  const [result,session,profile]=await Promise.all([admin(source),call(auth+'/get-session'),admin('profile')]);
+  const selected=location.hash==='#requests'?'requests':'systems';
+  workspace=selected;
+  const [result,session,profile]=await Promise.all([selected==='requests'?admin(source):null,call(auth+'/get-session'),admin('profile')]);
   if(revision!==listRevision)return;
   show('dashboard');
+  el('title').textContent=selected==='systems'?'Systems tracker':'Request tracker';
+  for(const link of el('workspace-nav').querySelectorAll('a')){
+    if(link.hash==='#'+selected)link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
   if(session?.user)el('title').before(renderIdentity(session.user,profile,async data=>{await admin('profile',data);await dashboard();}));
+  if(selected==='systems'){
+    try{
+      const {mountSystems}=await import('/assets/founder-systems.js');
+      if(revision!==listRevision)return;
+      const host=document.createElement('div');
+      el('items').append(host);
+      unmountSystems=mountSystems(host,admin);
+    }catch{if(revision===listRevision)el('message').textContent='The systems tracker could not load. Refresh this page to retry.';}
+    return;
+  }
   renderTracker(el('items'),result,trackerKind,page,{
     navigate:async(kind,offset)=>{trackerKind=kind;page=offset;await dashboard();},
     month:async(month)=>{calendarState.month=month;await dashboard();},
@@ -90,6 +111,12 @@ async function dashboard(){
     error:message=>{el('message').textContent=message;}
   },calendarState);
 }
+window.addEventListener('hashchange',async()=>{
+  const selected=location.hash==='#requests'?'requests':'systems';
+  if(mode==='dashboard' && selected!==workspace){
+    try{await dashboard();}catch(error){el('message').textContent=error.message;}
+  }
+});
 function clearIssuedPassword(){
   el('issuance-secret').value='';
   el('issuance-result').hidden=true;

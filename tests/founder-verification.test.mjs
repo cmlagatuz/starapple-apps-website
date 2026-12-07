@@ -63,7 +63,7 @@ test('an issued password leads to an emailed code, then a mandatory password cha
   const source=await readFile(new URL('../public/founders/portal.js',import.meta.url),'utf8');
   const ready=runInNewContext(source.replace(/^import [^\n]+;$/gm,''),{
     createAuthClient,document,fetch:transport,URL,URLSearchParams,location:{search:''},
-    window:{STARAPPLE_CONFIG:{apiEndpoint:'https://api.example.test/inquiries'}}
+    window:{addEventListener(){},STARAPPLE_CONFIG:{apiEndpoint:'https://api.example.test/inquiries'}}
   });
   await ready;
   const submit=()=>element('form').onsubmit({preventDefault(){}});
