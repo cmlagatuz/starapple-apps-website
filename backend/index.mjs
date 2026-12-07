@@ -1,3 +1,4 @@
+import { validSystem } from './systems.mjs';
 import { scheduleWithCal, sharedAvailability } from './cal.mjs';
 import { renderNotification } from './email.mjs';
 import { createHash, createHmac, createPublicKey, randomBytes, timingSafeEqual, verify } from 'node:crypto';
@@ -255,6 +256,22 @@ export function makeHandler({db=database,getActor=actor}={}){
     }
     if(path.startsWith('/admin/')){
       const id=await getActor(request);
+      if(path==='/admin/systems' && request.method==='GET'){
+        return output(origin,await db("SELECT booking.founder_systems($1::uuid,'list')::text",[id]));
+      }
+      if(path==='/admin/systems' && request.method==='POST'){
+        if(!ORIGINS.has(origin))throw new InputError('Origin required.',403);
+        const bytes=await boundedBody(request,128*1024);
+        let data;
+        try{data=JSON.parse(bytes.toString());}catch{throw new InputError('Invalid system request.');}
+        if(!data || !UUID.test(data.id) || !Number.isSafeInteger(data.revision) || data.revision<0 || data.revision>=2147483647)
+          throw new InputError('Invalid system reference.');
+        if(data.action==='save'){
+          if(!validSystem(data.record))throw new InputError('Check the system name, fields, and website addresses.');
+        }else if(data.action!=='delete' || data.revision===0)throw new InputError('Invalid system action.');
+        return output(origin,await db('SELECT booking.founder_systems($1::uuid,$2,$3::uuid,$4::integer,$5::jsonb)::text',
+          [id,data.action,data.id,data.revision,data.action==='save'?JSON.stringify(data.record):null]));
+      }
       if(request.method==='GET' && path==='/admin/access'){
         return output(origin,await db("SELECT (booking.founder_access($1::uuid) || jsonb_build_object('canIssue',booking.can_issue_password($1::uuid)))::text",[id]));
       }

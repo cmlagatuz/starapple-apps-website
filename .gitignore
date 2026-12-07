@@ -11,3 +11,5 @@ functions/.env.*
 service-account*.json
 *serviceAccountKey*.json
 /dist/assets/founder-auth.js
+/dist/assets/founder-systems.js
+/dist/assets/founder-systems.css

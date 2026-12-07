@@ -19,7 +19,9 @@
   },
   "license": "UNLICENSED",
   "dependencies": {
-    "@neondatabase/auth": "0.7.0-beta"
+    "@neondatabase/auth": "0.7.0-beta",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "esbuild": "0.25.12"
